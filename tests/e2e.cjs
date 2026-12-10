@@ -52,7 +52,9 @@ function mockApis(page, log, anthropicReplies) {
     const body = req.postData() ? JSON.parse(req.postData()) : null;
     log.push({ m, url: url.pathname + url.search, body });
     if (url.host === 'api.anthropic.com') {
-      if (url.pathname === '/v1/models') return json(route, { error: { message: 'invalid x-api-key' } }, 401);
+      if (url.pathname === '/v1/models') return req.headers()['x-api-key'] === 'sk-ant-models'
+        ? json(route, { data: [{ id: 'claude-a' }, { id: 'claude-b' }, { id: 'claude-c' }] })
+        : json(route, { error: { message: 'invalid x-api-key' } }, 401);
       return json(route, anthropicReplies.shift() || { content: [{ type: 'text', text: 'No more replies' }] });
     }
     const p = url.pathname;
@@ -179,6 +181,12 @@ async function testVault(browser, base) {
   await page.click('[data-load="anthropic"]');
   await page.locator('#setErr', { hasText: 'invalid x-api-key' }).waitFor({ timeout: 5000 });
   ok(true, 'model-list error shown inline');
+  await page.fill('#kAn', 'sk-ant-models');
+  await page.click('[data-load="anthropic"]');
+  await page.locator('#sAn').waitFor({ state: 'visible', timeout: 5000 });
+  ok(await page.locator('#sAn option').count() === 4, 'model picker lists every loaded model');
+  await page.selectOption('#sAn', 'claude-b');
+  ok(await page.inputValue('#mAn') === 'claude-b', 'picking a model fills the field');
   await ctx.close();
 }
 
