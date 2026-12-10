@@ -55,7 +55,9 @@ function mockApis(page, log, anthropicReplies) {
       if (url.pathname === '/v1/models') return req.headers()['x-api-key'] === 'sk-ant-models'
         ? json(route, { data: [{ id: 'claude-a' }, { id: 'claude-b' }, { id: 'claude-c' }] })
         : json(route, { error: { message: 'invalid x-api-key' } }, 401);
-      return json(route, anthropicReplies.shift() || { content: [{ type: 'text', text: 'No more replies' }] });
+      const next = anthropicReplies.shift() || { content: [{ type: 'text', text: 'No more replies' }] };
+      if (next.status) return route.fulfill({ status: next.status, headers: { ...CORS, 'content-type': 'application/json', 'retry-after': '0' }, body: JSON.stringify({ error: { message: 'Overloaded' } }) });
+      return json(route, next);
     }
     const p = url.pathname;
     if (p === '/user/repos') return json(route, [{ full_name: REPO, private: true, default_branch: 'main', description: 'Demo' }]);
@@ -96,6 +98,7 @@ async function testAgent(browser, base, width) {
   console.log(`agent flow @${width}px`);
   const log = [];
   const replies = [
+    { status: 529 }, // overloaded once: retried automatically
     { content: [{ type: 'text', text: 'Reading.' }, { type: 'tool_use', id: 't1', name: 'read_file', input: { path: 'src/app.js' } }] },
     { content: [{ type: 'tool_use', id: 't2', name: 'edit_file', input: { path: 'src/app.js', old_string: "  return 'hi';", new_string: "  return 'hello';", message: 'Say hello' } }] },
     { content: [{ type: 'text', text: 'Changed **hello()** to return hello.' }] }
@@ -119,6 +122,7 @@ async function testAgent(browser, base, width) {
   const sent = log.filter(r => r.url === '/v1/messages').pop().body;
   ok(sent.messages.some(mm => mm.content.some(b => b.type === 'tool_result' && b.content.startsWith('Committed c0ffee1'))), 'commit result sent back to the model');
   ok((await page.locator('#title small').textContent()).startsWith('forge/'), 'title shows the working branch');
+  ok(log.filter(r => r.url === '/v1/messages').length === 4 && await page.locator('.msg.err').count() === 0, 'overloaded (529) reply retried without an error');
   await shot(page, `done-${width}`);
   await ctx.close();
 }

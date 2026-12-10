@@ -32,6 +32,7 @@ A static, single-page web app (installable on a phone's home screen) that lets t
   - `{role:'tool', results:[{id,name,content}]}`
   - `{role:'error', text}`: shown in the chat, never sent to the model.
 - **Providers `P`**: `anthropic`, `openai`, `gemini`, each with `key()`, `call(model, sys, msgs, signal)` → `{text, calls, raw?}`, and `models()`.
+  - `post()` retries 408/429/5xx/529 up to 3 times (Retry-After, else Gemini's `retryDelay`, else 3s/8s/20s; capped at 60s), showing a status line; a daily quota 429 is not retried.
   - Anthropic: `/v1/messages`, header `anthropic-dangerous-direct-browser-access: true`, `max_tokens` 16000; consecutive same-role messages are merged.
   - OpenAI: Chat Completions with `tools`, sending a `system` message.
   - Gemini: `v1beta …:generateContent?key=`, `functionDeclarations`. Tool calls that came from another provider get `thoughtSignature: 'skip_thought_signature_validator'`, and tools with no parameters omit `parameters`.

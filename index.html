@@ -402,11 +402,29 @@ const IMPL = {
 };
 
 /* ---------- providers ---------- */
+// Overloaded / rate-limited responses are retried with a wait (the server's Retry-After or
+// Gemini's retryDelay when given, else 3s, 8s, 20s). A daily quota is not retried.
+const RETRY_STATUS = [408, 429, 500, 502, 503, 504, 529], RETRY_WAIT = [3, 8, 20];
+const sleep = (ms, signal) => new Promise((res, rej) => {
+  const t = setTimeout(res, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Aborted', 'AbortError')); }, { once: true });
+});
 async function post(url, headers, body, signal) {
-  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`${r.status}: ${j.error?.message || j.message || r.statusText}`);
-  return j;
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) return j;
+    const msg = j.error?.message || j.message || r.statusText;
+    const daily = r.status === 429 && /per.?day|daily/i.test(msg + JSON.stringify(j.error?.details || ''));
+    if (RETRY_STATUS.includes(r.status) && !daily && attempt < RETRY_WAIT.length) {
+      const hdr = r.headers.get('retry-after'), gem = (j.error?.details || []).find(d => d.retryDelay)?.retryDelay;
+      const secs = Math.min(60, hdr !== null && !isNaN(+hdr) ? +hdr : gem ? parseFloat(gem) : RETRY_WAIT[attempt]);
+      setStatus(`Busy (${r.status}), retrying in ${Math.round(secs)}s… (${attempt + 1}/${RETRY_WAIT.length})`);
+      await sleep(secs * 1000, signal);
+      continue;
+    }
+    const e = new Error(`${r.status}: ${msg}`); e.status = r.status; throw e;
+  }
 }
 const mergeRoles = (arr, key) => arr.reduce((out, m) => {
   const last = out[out.length - 1];
@@ -541,7 +559,7 @@ async function run(c) {
       if (step === MAX_STEPS) c.msgs.push({ role: 'error', text: `Stopped after ${MAX_STEPS} steps. Send "continue" to keep going.` });
     }
   } catch (e) {
-    if (e.name !== 'AbortError') c.msgs.push({ role: 'error', text: e.message + (/model/i.test(e.message) && /not.?found|does not exist|not supported|404/i.test(e.message) ? ' — open ⚙ Settings and tap Load to pick a model your key can use.' : '') });
+    if (e.name !== 'AbortError') c.msgs.push({ role: 'error', text: e.message + (RETRY_STATUS.includes(e.status) ? ' — send "try again" later, or switch provider or model (⚙).' : '') + (/model/i.test(e.message) && /not.?found|does not exist|not supported|404/i.test(e.message) ? ' — open ⚙ Settings and tap Load to pick a model your key can use.' : '') });
   } finally {
     S.busy = false; S.ctrl = null; setStatus(''); touch(c); render(); renderComposer();
   }
