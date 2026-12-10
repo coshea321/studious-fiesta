@@ -65,6 +65,7 @@ footer{border-top:1px solid var(--line);background:var(--panel);padding:8px max(
 .sheet .hint{font-size:12.5px;color:var(--mute);margin:4px 0 0}
 .sheet .hint a{color:var(--acc)}
 .mrow{display:flex;gap:6px}.mrow button{flex:none}
+.mpick{margin-top:6px}
 .list button{display:block;width:100%;text-align:left;margin:6px 0;border-radius:10px}
 .list button small{display:block;color:var(--mute);font-size:12px}
 .crow{display:flex;gap:6px;align-items:stretch}.crow>button:first-child{flex:1}
@@ -121,12 +122,15 @@ p.err:empty{display:none}
   <input id="kGe" type="password" autocomplete="off" placeholder="AIza…">
   <label for="mAn">Claude model</label>
   <div class="mrow"><input id="mAn" list="lAn"><button data-load="anthropic">Load</button></div>
+  <select id="sAn" class="mpick" data-for="mAn" style="display:none" aria-label="Pick a model"></select>
   <label for="mOa">ChatGPT model</label>
   <div class="mrow"><input id="mOa" list="lOa"><button data-load="openai">Load</button></div>
+  <select id="sOa" class="mpick" data-for="mOa" style="display:none" aria-label="Pick a model"></select>
   <label for="mGe">Gemini model</label>
   <div class="mrow"><input id="mGe" list="lGe"><button data-load="gemini">Load</button></div>
+  <select id="sGe" class="mpick" data-for="mGe" style="display:none" aria-label="Pick a model"></select>
   <datalist id="lAn"></datalist><datalist id="lOa"></datalist><datalist id="lGe"></datalist>
-  <p class="hint">“Load” fetches the models your key can use.</p>
+  <p class="hint">“Load” fetches the models your key can use and lets you pick one.</p>
   <label class="check"><input type="checkbox" id="cApp"> Ask me before every commit</label>
   <label for="kPass">Passphrase (optional)</label>
   <div class="mrow"><input id="kPass" type="password" autocomplete="new-password"><button id="bNoPass" style="display:none">Remove</button></div>
@@ -493,7 +497,8 @@ const P = {
     async models() {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(S.cfg.keys.gemini)}`);
       const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || r.status);
-      return j.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''));
+      return j.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''))
+        .filter(id => !/embedding|aqa|tts|image|imagen|veo|audio|live|robotics|computer-use|learnlm/.test(id));
     }
   }
 };
@@ -623,6 +628,7 @@ function openSettings() {
   if (S.locked) { openLock(); return; }
   F.forEach(([id, g, k]) => $(id).value = S.cfg[g][k] || ''); $('cApp').checked = !!S.cfg.approve;
   $('impBox').style.display = 'none'; $('impBox').value = ''; $('kPass').value = ''; setErr('');
+  document.querySelectorAll('.mpick').forEach(sel => sel.style.display = 'none');
   const has = !!S.cfg.vault;
   $('kPass').placeholder = has ? 'Set · leave blank to keep it' : '';
   $('bNoPass').style.display = has ? '' : 'none';
@@ -668,12 +674,20 @@ $('bExport').onclick = async () => {
   catch { $('impBox').style.display = 'block'; $('impBox').value = txt; $('impBox').select(); }
   setTimeout(() => $('bExport').textContent = 'Copy settings', 2500);
 };
+document.querySelectorAll('.mpick').forEach(sel => sel.onchange = () => { if (sel.value) $(sel.dataset.for).value = sel.value; });
 $('bImport').onclick = () => { $('impBox').style.display = 'block'; $('impBox').value = ''; $('impBox').focus(); };
 document.querySelectorAll('[data-load]').forEach(b => b.onclick = async () => {
-  const p = b.dataset.load, map = { anthropic: ['kAn', 'lAn'], openai: ['kOa', 'lOa'], gemini: ['kGe', 'lGe'] }[p];
+  const p = b.dataset.load, map = { anthropic: ['kAn', 'lAn', 'sAn', 'mAn'], openai: ['kOa', 'lOa', 'sOa', 'mOa'], gemini: ['kGe', 'lGe', 'sGe', 'mGe'] }[p];
   S.cfg.keys[p] = $(map[0]).value.trim();
   b.textContent = '…'; setErr();
-  try { const ids = await P[p].models(); $(map[1]).innerHTML = ids.map(i => `<option value="${esc(i)}">`).join(''); b.textContent = ids.length + ' found'; }
+  try {
+    const ids = await P[p].models(), cur = $(map[3]).value.trim();
+    $(map[1]).innerHTML = ids.map(i => `<option value="${esc(i)}">`).join('');
+    // A <select> rather than relying on the datalist: mobile browsers only suggest entries matching the current text.
+    $(map[2]).innerHTML = `<option value="">Pick one of ${ids.length} models…</option>` + ids.map(i => `<option${i === cur ? ' selected' : ''}>${esc(i)}</option>`).join('');
+    $(map[2]).style.display = ids.length ? '' : 'none';
+    b.textContent = ids.length + ' found';
+  }
   catch (e) { b.textContent = 'Failed'; setErr(`${LABEL[p]} models: ${e.message}`); }
   setTimeout(() => b.textContent = 'Load', 3000);
 });
