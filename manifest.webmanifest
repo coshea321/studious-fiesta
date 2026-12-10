@@ -1,0 +1,11 @@
+{
+  "name": "Forge",
+  "short_name": "Forge",
+  "description": "Work on GitHub repos with Claude, ChatGPT or Gemini",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14171c",
+  "theme_color": "#14171c",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
