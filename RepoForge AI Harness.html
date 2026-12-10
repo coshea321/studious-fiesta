@@ -1,0 +1,2188 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Zero-backend multi-model AI coding harness for GitHub (Gemini, Claude, ChatGPT)" />
+  <title>RepoForge AI Harness</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e32',
+              925: '#0c1220',
+              950: '#070b14',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Fonts & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Highlight.js for lightweight syntax highlighting -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+  <style>
+    /* Custom scrollbars & mobile viewport fixes */
+    html, body {
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #070b14;
+      color: #e2e8f0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.5);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.8);
+    }
+
+    /* Code line numbering & editor styling */
+    .code-line-numbers {
+      counter-reset: line;
+    }
+    .code-line {
+      display: flex;
+      min-height: 1.45rem;
+      line-height: 1.45rem;
+    }
+    .code-line-num {
+      user-select: none;
+      min-width: 3rem;
+      padding-right: 0.75rem;
+      text-align: right;
+      color: #475569;
+      flex-shrink: 0;
+    }
+    .code-line-text {
+      white-space: pre;
+      flex: 1;
+    }
+
+    /* Diff highlights */
+    .diff-add {
+      background-color: rgba(16, 185, 129, 0.16);
+      border-left: 3px solid #10b981;
+    }
+    .diff-del {
+      background-color: rgba(244, 63, 94, 0.16);
+      border-left: 3px solid #f43f5e;
+    }
+    .diff-ctx {
+      border-left: 3px solid transparent;
+    }
+
+    /* Smooth transitions */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    /* Typing pulse */
+    @keyframes pulseDot {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+    .dot-pulse span {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: #38bdf8;
+      animation: pulseDot 1.4s infinite ease-in-out both;
+    }
+    .dot-pulse span:nth-child(1) { animation-delay: -0.32s; }
+    .dot-pulse span:nth-child(2) { animation-delay: -0.16s; }
+  </style>
+</head>
+<body class="flex flex-col font-sans antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Dynamic PWA Manifest & Offline Service Worker Registration -->
+  <script>
+    (function setupPWA() {
+      try {
+        const manifest = {
+          name: "RepoForge AI Harness",
+          short_name: "RepoForge",
+          description: "Zero-backend AI coding harness for GitHub with Gemini, Claude & ChatGPT",
+          start_url: ".",
+          display: "standalone",
+          background_color: "#070b14",
+          theme_color: "#090d16",
+          icons: [
+            {
+              src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230f172a'/%3E%3Cpath d='M42 44L24 64l18 20M86 44l18 20-18 20M70 36L58 92' stroke='%2338bdf8' stroke-width='9' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E",
+              sizes: "128x128",
+              type: "image/svg+xml"
+            }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const manifestURL = URL.createObjectURL(manifestBlob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = manifestURL;
+        document.head.appendChild(link);
+
+        // Register inline Service Worker for offline shell caching
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+          const swCode = `
+            const CACHE = 'repoforge-shell-v1';
+            self.addEventListener('install', e => {
+              self.skipWaiting();
+              e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./']).catch(() => {})));
+            });
+            self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+            self.addEventListener('fetch', e => {
+              if (e.request.method !== 'GET') return;
+              const url = new URL(e.request.url);
+              if (url.hostname.includes('github.com') || url.hostname.includes('googleapis.com') || url.hostname.includes('anthropic.com') || url.hostname.includes('openai.com')) {
+                return;
+              }
+              e.respondWith(
+                fetch(e.request).then(res => {
+                  const copy = res.clone();
+                  caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+                  return res;
+                }).catch(() => caches.match(e.request))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (err) {
+        console.warn('PWA setup skipped in sandbox:', err);
+      }
+    })();
+  </script>
+
+  <!-- Toast Notification Banner -->
+  <div id="toastContainer" class="fixed top-3 right-3 left-3 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="h-14 border-b border-slate-800/90 bg-slate-950/95 px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-30">
+    <!-- Brand + Mode Badge -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+        <i class="fa-solid fa-code-branch text-white text-sm"></i>
+      </div>
+      <div class="truncate">
+        <div class="flex items-center gap-1.5">
+          <span class="font-bold text-sm sm:text-base tracking-tight text-white truncate">RepoForge</span>
+          <span id="modeBadge" class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            Demo Mode
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Repo & Branch Selectors (Responsive) -->
+    <div class="flex items-center gap-1.5 sm:gap-2 flex-1 max-w-xl justify-center min-w-0">
+      <!-- Repo Dropdown -->
+      <div class="relative flex-1 max-w-[210px] sm:max-w-[250px]">
+        <button id="repoDropdownBtn" onclick="toggleRepoMenu()" class="w-full h-9 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs sm:text-sm text-slate-200 flex items-center justify-between gap-1.5 transition">
+          <span class="flex items-center gap-1.5 truncate">
+            <i class="fa-brands fa-github text-slate-400"></i>
+            <span id="currentRepoLabel" class="truncate font-medium">demo/weather-pulse</span>
+          </span>
+          <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 shrink-0"></i>
+        </button>
+
+        <!-- Repo Search Popover -->
+        <div id="repoMenu" class="hidden absolute left-0 mt-1.5 w-72 sm:w-80 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-2 z-50">
+          <div class="relative mb-2">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs text-slate-400"></i>
+            <input id="repoSearchInput" type="text" placeholder="Filter repositories..." oninput="filterRepos(this.value)" class="w-full bg-slate-950 border border-slate-700/80 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div id="repoListContainer" class="max-h-60 overflow-y-auto space-y-1"></div>
+          <div class="border-t border-slate-800 mt-2 pt-2 flex items-center justify-between px-1">
+            <button onclick="activateDemoMode()" class="text-[11px] text-amber-400 hover:text-amber-300 font-medium flex items-center gap-1">
+              <i class="fa-solid fa-flask"></i> Load Demo Repo
+            </button>
+            <button onclick="refreshRepos()" class="text-[11px] text-sky-400 hover:text-sky-300 font-medium flex items-center gap-1">
+              <i class="fa-solid fa-rotate"></i> Sync GitHub
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Branch Selector + New Branch Button -->
+      <div class="flex items-center gap-1">
+        <div class="relative">
+          <select id="branchSelect" onchange="switchBranch(this.value)" aria-label="Select Branch" class="h-9 pl-2.5 pr-6 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs text-slate-200 font-mono appearance-none focus:outline-none focus:border-sky-500 max-w-[115px] sm:max-w-[140px] truncate">
+            <option value="main">main</option>
+          </select>
+          <i class="fa-solid fa-code-branch text-[10px] text-slate-400 absolute right-2 top-3 pointer-events-none"></i>
+        </div>
+        <button onclick="openNewBranchModal()" title="Create New Branch" class="h-9 w-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-sky-400 flex items-center justify-center transition shrink-0">
+          <i class="fa-solid fa-plus text-xs"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Right Actions: PR & Keys/Vault -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button onclick="openPRModal()" title="Create Pull Request" class="hidden sm:flex h-9 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-medium items-center gap-1.5 transition">
+        <i class="fa-solid fa-code-pull-request"></i>
+        <span>New PR</span>
+      </button>
+
+      <button id="vaultLockBtn" onclick="toggleVaultLockQuick()" title="Vault Encryption Status" class="h-9 w-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 flex items-center justify-center transition">
+        <i id="vaultLockIcon" class="fa-solid fa-unlock text-xs text-slate-400"></i>
+      </button>
+
+      <button onclick="openSettingsModal()" class="h-9 px-2.5 sm:px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-sky-600/20 transition">
+        <i class="fa-solid fa-key"></i>
+        <span class="hidden md:inline">Keys & Vault</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Area (Split-Pane on Desktop, Tab-Switched on Mobile) -->
+  <main class="flex-1 flex overflow-hidden relative">
+
+    <!-- PANE 1: File Explorer & Context Selector -->
+    <aside id="pane-files" class="w-full lg:w-72 xl:w-80 border-r border-slate-800/90 bg-slate-925 flex flex-col shrink-0 h-full">
+      <!-- Explorer Header -->
+      <div class="p-3 border-b border-slate-800/80 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Repository Files</span>
+          <span id="fileCountBadge" class="text-[11px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300 font-mono">0</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button onclick="openNewFileModal()" title="Create New File" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-sky-400 transition">
+            <i class="fa-solid fa-file-circle-plus text-xs"></i>
+          </button>
+          <button onclick="clearContextSelection()" title="Uncheck All Context Files" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-rose-400 transition">
+            <i class="fa-regular fa-square-minus text-xs"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Files Input -->
+      <div class="px-3 py-2 border-b border-slate-800/60">
+        <div class="relative">
+          <i class="fa-solid fa-filter absolute left-2.5 top-2 text-[11px] text-slate-500"></i>
+          <input id="fileFilterInput" type="text" placeholder="Filter file tree..." oninput="renderFileTree()" class="w-full bg-slate-950/90 border border-slate-800 rounded-xl pl-7 pr-2.5 py-1 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+        </div>
+      </div>
+
+      <!-- File Tree List -->
+      <div id="fileTreeContainer" class="flex-1 overflow-y-auto p-2 space-y-0.5 text-xs"></div>
+
+      <!-- Context Window Token Meter -->
+      <div class="p-3 border-t border-slate-800/90 bg-slate-950/80">
+        <div class="flex items-center justify-between text-[11px] mb-1.5">
+          <span class="text-slate-400 flex items-center gap-1.5">
+            <i class="fa-solid fa-layer-group text-sky-400"></i>
+            <span>AI Context Attached</span>
+          </span>
+          <span class="font-mono text-slate-200">
+            <span id="selectedFilesCount" class="text-sky-400 font-semibold">0</span> files · ~<span id="tokenCountEstimate">0</span> tok
+          </span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="tokenBarFill" class="h-full bg-gradient-to-r from-sky-500 to-indigo-500 transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- PANE 2: Code Viewer & Direct Editor -->
+    <section id="pane-code" class="hidden lg:flex flex-1 flex-col border-r border-slate-800/90 bg-slate-950 min-w-0 h-full">
+      <!-- Editor Toolbar -->
+      <div class="h-11 px-3 border-b border-slate-800/90 bg-slate-900/70 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <i class="fa-regular fa-file-code text-sky-400 text-sm shrink-0"></i>
+          <span id="activeFilePath" class="font-mono text-xs text-slate-200 truncate">Select a file from explorer</span>
+          <span id="dirtyFileIndicator" class="hidden w-2 h-2 rounded-full bg-amber-400 shrink-0" title="Unsaved local edits"></span>
+        </div>
+
+        <div id="editorActions" class="hidden items-center gap-1.5 shrink-0">
+          <button onclick="toggleAttachActiveFile()" id="attachActiveBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-paperclip text-sky-400"></i>
+            <span id="attachActiveLabel">Attach to AI</span>
+          </button>
+
+          <button onclick="toggleEditMode()" id="editModeBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-pen-to-square text-amber-400"></i>
+            <span id="editModeLabel">Edit</span>
+          </button>
+
+          <button onclick="openCommitModalForActiveFile()" id="commitDirectBtn" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] text-white font-medium flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <span>Commit</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Read-Only Highlighted Viewer -->
+      <div id="codeViewerWrapper" class="flex-1 overflow-auto font-mono text-xs p-3 bg-slate-950">
+        <div id="codeEmptyState" class="h-full flex flex-col items-center justify-center text-center p-6 text-slate-500">
+          <div class="w-12 h-12 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-3">
+            <i class="fa-solid fa-code text-lg text-slate-400"></i>
+          </div>
+          <p class="text-sm font-medium text-slate-300 mb-1">No File Selected</p>
+          <p class="text-xs max-w-xs">Tap any file in the repository tree to inspect its code, edit inline, or attach it to your AI prompt context.</p>
+        </div>
+        <div id="codeLinesContainer" class="hidden code-line-numbers"></div>
+      </div>
+
+      <!-- Editable Textarea Mode -->
+      <textarea id="codeEditorTextarea" spellcheck="false" oninput="handleEditorInput(this.value)" class="hidden flex-1 w-full bg-slate-950 text-slate-100 font-mono text-xs p-4 leading-relaxed focus:outline-none resize-none"></textarea>
+    </section>
+
+    <!-- PANE 3: Multi-Model AI Chat & Diff Harness -->
+    <section id="pane-chat" class="hidden lg:flex w-full lg:w-[440px] xl:w-[500px] flex-col bg-slate-925 shrink-0 h-full">
+      <!-- AI Model Switcher Header -->
+      <div class="p-2.5 border-b border-slate-800/90 bg-slate-900/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 flex-1 min-w-0">
+          <!-- Provider Select -->
+          <select id="aiProviderSelect" onchange="handleProviderChange()" aria-label="AI Provider" class="h-8 px-2.5 rounded-xl bg-slate-950 border border-slate-700/90 text-xs font-semibold text-slate-100 focus:outline-none focus:border-sky-500">
+            <option value="gemini">✦ Gemini</option>
+            <option value="claude">◈ Claude</option>
+            <option value="openai">◉ ChatGPT</option>
+          </select>
+
+          <!-- Model Select -->
+          <select id="aiModelSelect" onchange="handleModelSelectChange()" aria-label="AI Model" class="h-8 px-2.5 rounded-xl bg-slate-950 border border-slate-700/90 text-xs font-mono text-sky-300 flex-1 min-w-0 truncate focus:outline-none focus:border-sky-500">
+          </select>
+
+          <!-- Custom Model ID Toggle -->
+          <button onclick="toggleCustomModelInput()" title="Enter Custom Model ID" class="h-8 w-8 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700/90 text-slate-400 hover:text-sky-400 flex items-center justify-center shrink-0 transition">
+            <i class="fa-solid fa-sliders text-xs"></i>
+          </button>
+        </div>
+
+        <button onclick="clearChatHistory()" title="Clear Conversation" class="h-8 px-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-rose-400 text-xs transition">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
+
+        <!-- Optional Custom Model Override Row -->
+        <div id="customModelRow" class="hidden w-full flex items-center gap-1.5 pt-1">
+          <input id="customModelInput" type="text" placeholder="Custom model ID (e.g., gemini-2.5-pro, claude-sonnet-4-20250514)" onchange="applyCustomModel(this.value)" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500" />
+          <button onclick="toggleCustomModelInput()" class="px-2.5 py-1 rounded-xl bg-sky-600 text-white text-xs font-medium">Done</button>
+        </div>
+      </div>
+
+      <!-- Chat Messages Stream -->
+      <div id="chatMessagesContainer" class="flex-1 overflow-y-auto p-3 space-y-4">
+        <!-- Welcome Card -->
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 text-xs space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-sky-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              RepoForge Engineer Ready
+            </span>
+            <span class="text-[10px] font-mono text-slate-500">Zero-Backend Direct API</span>
+          </div>
+          <p class="text-slate-300 leading-relaxed">
+            Check files in the <span class="text-slate-100 font-medium">Files</span> tab to load them into context, pick <span class="text-sky-300">Gemini</span>, <span class="text-amber-300">Claude</span>, or <span class="text-emerald-300">ChatGPT</span>, and describe the feature or fix you want. Proposed code edits automatically render interactive diffs you can commit directly to GitHub.
+          </p>
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            <button onclick="fillQuickPrompt('Add a dark/light theme toggle button to index.html and wire it up in app.js')" class="px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700/70 transition text-left">
+              + Add theme toggle feature
+            </button>
+            <button onclick="fillQuickPrompt('Refactor app.js to include a 5-day forecast mock generator and render forecast cards')" class="px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700/70 transition text-left">
+              + Add 5-day forecast UI
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prompt Composer -->
+      <div class="p-2.5 border-t border-slate-800/90 bg-slate-950/95 shrink-0">
+        <!-- Attached Context Pill Bar -->
+        <div id="attachedPillsBar" class="flex items-center gap-1.5 overflow-x-auto pb-2 empty:hidden"></div>
+
+        <div class="relative flex items-end gap-2 bg-slate-900 border border-slate-700/90 focus-within:border-sky-500 rounded-2xl p-2 transition">
+          <textarea id="chatPromptInput" rows="2" placeholder="Ask Gemini, Claude, or ChatGPT to build on this repo..." onkeydown="handlePromptKeydown(event)" class="flex-1 bg-transparent text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none resize-none max-h-36 leading-relaxed"></textarea>
+          <button id="sendPromptBtn" onclick="sendPromptToAI()" class="h-9 w-9 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white flex items-center justify-center shrink-0 shadow-md shadow-sky-600/20 transition">
+            <i class="fa-solid fa-arrow-up text-sm"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Tab Bar (Visible < lg) -->
+  <nav class="lg:hidden h-14 border-t border-slate-800 bg-slate-950 px-2 flex items-center justify-around shrink-0 z-30">
+    <button onclick="switchMobileTab('files')" id="mob-tab-files" class="flex-1 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-sky-400 bg-sky-500/10 transition">
+      <i class="fa-solid fa-folder-tree text-sm"></i>
+      <span class="text-[10px] font-semibold">Files</span>
+    </button>
+    <button onclick="switchMobileTab('code')" id="mob-tab-code" class="flex-1 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 transition">
+      <i class="fa-solid fa-code text-sm"></i>
+      <span class="text-[10px] font-semibold">Code</span>
+    </button>
+    <button onclick="switchMobileTab('chat')" id="mob-tab-chat" class="flex-1 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 transition relative">
+      <i class="fa-solid fa-robot text-sm"></i>
+      <span class="text-[10px] font-semibold">AI Chat</span>
+      <span id="mobileDiffBadge" class="hidden absolute top-1.5 right-6 w-2 h-2 rounded-full bg-emerald-400"></span>
+    </button>
+    <button onclick="openPRModal()" class="flex-1 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 transition">
+      <i class="fa-solid fa-code-pull-request text-sm"></i>
+      <span class="text-[10px] font-semibold">New PR</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. API Keys & Encrypted Vault Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-xl max-h-[90dvh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-shield-halved text-sky-400"></i>
+          <h2 class="font-bold text-sm sm:text-base text-white">API Keys & Encrypted Vault</h2>
+        </div>
+        <button onclick="closeModal('settingsModal')" class="w-8 h-8 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4 text-xs">
+        <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-500/25 text-sky-200 leading-relaxed">
+          <i class="fa-solid fa-circle-info mr-1 text-sky-400"></i>
+          All credentials stay 100% in your browser's <code class="font-mono bg-slate-950 px-1 rounded">localStorage</code> and communicate directly with GitHub, Google, Anthropic, and OpenAI.
+        </div>
+
+        <!-- GitHub PAT -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="font-semibold text-slate-200 flex items-center gap-1.5">
+              <i class="fa-brands fa-github"></i> GitHub Personal Access Token (PAT)
+            </label>
+            <a href="https://github.com/settings/tokens?type=beta" target="_blank" rel="noopener" class="text-sky-400 hover:underline text-[11px]">Generate Token ↗</a>
+          </div>
+          <input id="inputGithubPat" type="password" placeholder="ghp_... or github_pat_... (needs Contents & Pull Requests read/write)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
+        </div>
+
+        <!-- Gemini API Key -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="font-semibold text-slate-200 flex items-center gap-1.5">
+              <span class="text-sky-400">✦</span> Google Gemini API Key
+            </label>
+            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" class="text-sky-400 hover:underline text-[11px]">Google AI Studio ↗</a>
+          </div>
+          <input id="inputGeminiKey" type="password" placeholder="AIzaSy..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
+        </div>
+
+        <!-- Anthropic Claude API Key -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="font-semibold text-slate-200 flex items-center gap-1.5">
+              <span class="text-amber-400">◈</span> Anthropic Claude API Key
+            </label>
+            <span class="text-[10px] text-slate-400">Uses direct-browser-access header</span>
+          </div>
+          <input id="inputClaudeKey" type="password" placeholder="sk-ant-api03-..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
+        </div>
+
+        <!-- OpenAI ChatGPT API Key -->
+        <div class="space-y-1.5">
+          <label class="font-semibold text-slate-200 flex items-center gap-1.5">
+            <span class="text-emerald-400">◉</span> OpenAI ChatGPT API Key
+          </label>
+          <input id="inputOpenaiKey" type="password" placeholder="sk-proj-..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
+        </div>
+
+        <!-- AES-GCM Encryption Lock -->
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="font-semibold text-slate-200">AES-GCM Passphrase Vault Lock</p>
+              <p class="text-[11px] text-slate-400">Encrypt stored keys at rest using Web Crypto API</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="toggleEncryptionCheckbox" type="checkbox" class="sr-only peer" onchange="togglePassphraseRow()" />
+              <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-600"></div>
+            </label>
+          </div>
+          <div id="passphraseInputRow" class="hidden pt-1">
+            <input id="vaultPassphraseInput" type="password" placeholder="Enter vault passphrase to encrypt/decrypt..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
+
+        <!-- Cross-Device Vault Backup -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800">
+          <span class="text-slate-400 font-medium">Transfer between Phone & Laptop:</span>
+          <div class="flex items-center gap-2">
+            <button onclick="exportVaultJSON()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-download text-sky-400"></i> Export Vault
+            </button>
+            <label class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium flex items-center gap-1.5 cursor-pointer transition">
+              <i class="fa-solid fa-upload text-emerald-400"></i> Import Vault
+              <input type="file" accept=".json" onchange="importVaultJSON(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 py-3 border-t border-slate-800 bg-slate-950/70 flex items-center justify-between gap-2">
+        <button onclick="activateDemoMode(); closeModal('settingsModal')" class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold transition">
+          Use Demo Mode
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="closeModal('settingsModal')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium">Cancel</button>
+          <button onclick="saveSettings()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-lg shadow-sky-600/20">Save & Connect</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Diff Review & Direct Commit Modal -->
+  <div id="diffModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-4xl max-h-[92dvh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] font-mono uppercase" id="diffActionBadge">Modified</span>
+            <h3 id="diffFilePathTitle" class="font-mono text-xs sm:text-sm font-bold text-white truncate">path/to/file.js</h3>
+          </div>
+        </div>
+        <button onclick="closeModal('diffModal')" class="w-8 h-8 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Diff Line Viewer -->
+      <div id="diffContentContainer" class="flex-1 overflow-auto bg-slate-950 font-mono text-xs p-3 space-y-0.5"></div>
+
+      <!-- Commit Controls Footer -->
+      <div class="p-3.5 border-t border-slate-800 bg-slate-900 space-y-2.5">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div class="flex-1">
+            <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Commit Message (Branch: <span id="diffTargetBranch" class="text-sky-400 font-mono">main</span>)</label>
+            <input id="diffCommitMessageInput" type="text" placeholder="feat: update implementation via RepoForge AI" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div class="flex items-center gap-2 sm:self-end">
+            <button onclick="applyDiffLocallyOnly()" class="flex-1 sm:flex-initial px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition">
+              Load into Editor
+            </button>
+            <button id="confirmCommitBtn" onclick="commitCurrentDiff()" class="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/20 transition">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+              <span>Commit to Branch</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Create Branch Modal -->
+  <div id="newBranchModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm text-white flex items-center gap-2">
+          <i class="fa-solid fa-code-branch text-sky-400"></i> Create New Branch
+        </h3>
+        <button onclick="closeModal('newBranchModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Source Branch</label>
+          <input id="sourceBranchReadonly" type="text" readonly class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 font-mono text-slate-400" />
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">New Branch Name</label>
+          <input id="newBranchNameInput" type="text" placeholder="feat/ai-improvements" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('newBranchModal')" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs">Cancel</button>
+        <button onclick="createNewBranch()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">Create Branch</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Create Pull Request Modal -->
+  <div id="prModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm text-white flex items-center gap-2">
+          <i class="fa-solid fa-code-pull-request text-emerald-400"></i> Open GitHub Pull Request
+        </h3>
+        <button onclick="closeModal('prModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">Base Branch (Into)</label>
+            <select id="prBaseBranch" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 font-mono text-slate-200"></select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Compare Branch (From)</label>
+            <select id="prHeadBranch" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 font-mono text-sky-300"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Pull Request Title</label>
+          <input id="prTitleInput" type="text" placeholder="feat: AI-assisted updates" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Description</label>
+          <textarea id="prBodyInput" rows="3" placeholder="Summary of changes built with RepoForge AI Harness..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:outline-none focus:border-sky-500"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('prModal')" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs">Cancel</button>
+        <button onclick="submitPullRequest()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Create Pull Request</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Create New File Modal -->
+  <div id="newFileModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm text-white flex items-center gap-2">
+          <i class="fa-solid fa-file-circle-plus text-sky-400"></i> New File in Repository
+        </h3>
+        <button onclick="closeModal('newFileModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">File Path</label>
+          <input id="newFilePathInput" type="text" placeholder="src/utils/helpers.js" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('newFileModal')" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs">Cancel</button>
+        <button onclick="createNewFileLocally()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">Create File</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Vault Unlock Prompt Modal -->
+  <div id="unlockVaultModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-5 space-y-4 text-center">
+      <div class="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center mx-auto">
+        <i class="fa-solid fa-lock text-lg"></i>
+      </div>
+      <div>
+        <h3 class="font-bold text-base text-white">Unlock Encrypted Vault</h3>
+        <p class="text-xs text-slate-400 mt-1">Enter your AES-GCM passphrase to decrypt your GitHub & AI keys.</p>
+      </div>
+      <input id="unlockPassphraseInput" type="password" placeholder="Vault passphrase..." onkeydown="if(event.key==='Enter') unlockEncryptedVault()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
+      <div class="flex gap-2">
+        <button onclick="closeModal('unlockVaultModal'); activateDemoMode()" class="flex-1 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium">Skip (Demo)</button>
+        <button onclick="unlockEncryptedVault()" class="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION JAVASCRIPT ==================== -->
+  <script>
+    /**
+     * RepoForge AI Harness - Complete Client-Side Engine
+     * Handles Web Crypto AES-GCM Vault, GitHub REST API, Gemini/Claude/OpenAI Fetch Streams,
+     * Line-by-Line Diff Engine, and Mobile/Desktop Adaptive State.
+     */
+
+    const MODEL_CATALOG = {
+      gemini: [
+        { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
+        { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash' }
+      ],
+      claude: [
+        { id: 'claude-sonnet-4-20250514', label: 'claude-sonnet-4-20250514' },
+        { id: 'claude-3-7-sonnet-latest', label: 'claude-3-7-sonnet-latest' },
+        { id: 'claude-3-5-haiku-latest', label: 'claude-3-5-haiku-latest' }
+      ],
+      openai: [
+        { id: 'gpt-4o', label: 'gpt-4o' },
+        { id: 'o3-mini', label: 'o3-mini' },
+        { id: 'gpt-4.1', label: 'gpt-4.1' }
+      ]
+    };
+
+    const DEMO_REPO_DATA = {
+      full_name: 'demo/weather-pulse',
+      owner: 'demo',
+      repo: 'weather-pulse',
+      default_branch: 'main',
+      branches: ['main', 'feat/forecast-cards'],
+      files: {
+        'README.md': {
+          sha: 'demo-sha-readme-001',
+          content: `# WeatherPulse Dashboard\n\nA lightweight, zero-dependency weather dashboard built for testing **RepoForge AI Harness**.\n\n## Features\n- Live mock telemetry & city selector\n- Clean glassmorphic UI\n- Ready for AI-driven feature branches & PR workflows\n`
+        },
+        'index.html': {
+          sha: 'demo-sha-index-002',
+          content: `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n  <title>WeatherPulse</title>\n  <link rel="stylesheet" href="styles.css" />\n</head>\n<body>\n  <main class="card">\n    <header class="card-header">\n      <h1 id="cityName">Cork, IE</h1>\n      <select id="citySelect">\n        <option value="Cork">Cork, IE</option>\n        <option value="Tokyo">Tokyo, JP</option>\n        <option value="San Francisco">San Francisco, US</option>\n      </select>\n    </header>\n    <section class="weather-now">\n      <div id="tempDisplay" class="temp">14°C</div>\n      <div id="conditionDisplay" class="condition">Partly Cloudy</div>\n    </section>\n    <div id="forecastContainer" class="forecast-grid"></div>\n  </main>\n  <script src="app.js"><\/script>\n</body>\n</html>\n`
+        },
+        'styles.css': {
+          sha: 'demo-sha-styles-003',
+          content: `:root {\n  --bg: #0f172a;\n  --card: #1e293b;\n  --text: #f8fafc;\n  --accent: #38bdf8;\n}\n\nbody {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n  background: var(--bg);\n  color: var(--text);\n  font-family: system-ui, sans-serif;\n}\n\n.card {\n  width: min(92vw, 420px);\n  background: var(--card);\n  padding: 1.5rem;\n  border-radius: 1rem;\n  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);\n}\n\n.card-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n}\n\n.temp {\n  font-size: 3rem;\n  font-weight: 700;\n  color: var(--accent);\n  margin-top: 1rem;\n}\n`
+        },
+        'app.js': {
+          sha: 'demo-sha-app-004',
+          content: `const WEATHER_DATA = {\n  'Cork': { temp: '14°C', condition: 'Atlantic Breeze' },\n  'Tokyo': { temp: '22°C', condition: 'Clear Skies' },\n  'San Francisco': { temp: '16°C', condition: 'Coastal Fog' }\n};\n\nconst citySelect = document.getElementById('citySelect');\nconst cityName = document.getElementById('cityName');\nconst tempDisplay = document.getElementById('tempDisplay');\nconst conditionDisplay = document.getElementById('conditionDisplay');\n\nfunction updateWeather(city) {\n  const data = WEATHER_DATA[city] || WEATHER_DATA['Cork'];\n  cityName.textContent = city;\n  tempDisplay.textContent = data.temp;\n  conditionDisplay.textContent = data.condition;\n}\n\ncitySelect.addEventListener('change', (e) => updateWeather(e.target.value));\nupdateWeather('Cork');\n`
+        }
+      }
+    };
+
+    const SYSTEM_ENGINEER_PROMPT = `You are RepoForge AI, an expert Principal Software Engineer embedded inside a GitHub repository IDE.
+When proposing file edits or new files, you MUST output complete, working file contents inside fenced code blocks with the exact metadata attribute file="path/to/file.ext" on the opening fence line.
+
+Example format:
+\`\`\`javascript file="src/app.js"
+// complete updated file content here
+\`\`\`
+
+Rules:
+1. Always include the full file content in each code block (do not use "// ... rest of code" placeholders) so the user's one-click GitHub commit tool can commit cleanly.
+2. You may output multiple file blocks if a change spans multiple files.
+3. Briefly explain your architectural reasoning before or after the file blocks, and include a concise suggested git commit message prefixed with "Commit suggestion:".`;
+
+    // Global Application State
+    const state = {
+      isDemo: true,
+      keys: {
+        githubPat: '',
+        geminiKey: '',
+        claudeKey: '',
+        openaiKey: ''
+      },
+      vaultEncrypted: false,
+      vaultUnlocked: true,
+      repos: [],
+      currentRepo: null, // { owner, repo, full_name, default_branch }
+      branches: ['main'],
+      currentBranch: 'main',
+      tree: [], // [{ path, sha, size, type }]
+      fileCache: {}, // path -> { content, sha, dirty, originalContent }
+      selectedContextPaths: new Set(),
+      activeFilePath: null,
+      isEditingFile: false,
+      provider: 'gemini',
+      model: 'gemini-2.5-pro',
+      customModel: '',
+      chatHistory: [], // [{ role: 'user'|'assistant', text, diffs: [] }]
+      pendingDiffModalData: null,
+      mobileTab: 'files'
+    };
+
+    // ==================== INITIALIZATION ====================
+    window.addEventListener('DOMContentLoaded', async () => {
+      populateModelSelect();
+      await loadVaultFromStorage();
+      updateMobileLayout();
+      window.addEventListener('resize', updateMobileLayout);
+
+      // Close repo dropdown when clicking outside
+      document.addEventListener('click', (e) => {
+        const menu = document.getElementById('repoMenu');
+        const btn = document.getElementById('repoDropdownBtn');
+        if (!menu.contains(e.target) && !btn.contains(e.target)) {
+          menu.classList.add('hidden');
+        }
+      });
+    });
+
+    // ==================== TOAST NOTIFICATIONS ====================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-slate-900 border-sky-500/50 text-sky-100',
+        success: 'bg-slate-900 border-emerald-500/50 text-emerald-100',
+        error: 'bg-slate-900 border-rose-500/50 text-rose-100',
+        warning: 'bg-slate-900 border-amber-500/50 text-amber-100'
+      };
+      const icons = {
+        info: 'fa-circle-info text-sky-400',
+        success: 'fa-circle-check text-emerald-400',
+        error: 'fa-triangle-exclamation text-rose-400',
+        warning: 'fa-flask text-amber-400'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-xl text-xs flex items-center gap-2.5 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span class="flex-1 leading-snug">${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // ==================== WEB CRYPTO AES-GCM VAULT ====================
+    async function deriveAesKey(passphrase, salt) {
+      const enc = new TextEncoder();
+      const keyMaterial = await crypto.subtle.importKey(
+        'raw',
+        enc.encode(passphrase),
+        'PBKDF2',
+        false,
+        ['deriveKey']
+      );
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function encryptSecrets(secretsObj, passphrase) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveAesKey(passphrase, salt);
+      const encoded = new TextEncoder().encode(JSON.stringify(secretsObj));
+      const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
+      return {
+        encrypted: true,
+        salt: btoa(String.fromCharCode(...salt)),
+        iv: btoa(String.fromCharCode(...iv)),
+        data: btoa(String.fromCharCode(...new Uint8Array(ciphertext)))
+      };
+    }
+
+    async function decryptSecrets(vaultRecord, passphrase) {
+      const salt = Uint8Array.from(atob(vaultRecord.salt), c => c.charCodeAt(0));
+      const iv = Uint8Array.from(atob(vaultRecord.iv), c => c.charCodeAt(0));
+      const data = Uint8Array.from(atob(vaultRecord.data), c => c.charCodeAt(0));
+      const key = await deriveAesKey(passphrase, salt);
+      const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
+      return JSON.parse(new TextDecoder().decode(decrypted));
+    }
+
+    async function loadVaultFromStorage() {
+      try {
+        const raw = localStorage.getItem('repoforge_vault_v1');
+        if (!raw) {
+          activateDemoMode(true);
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (parsed.encrypted) {
+          state.vaultEncrypted = true;
+          state.vaultUnlocked = false;
+          updateVaultLockUI();
+          document.getElementById('unlockVaultModal').classList.remove('hidden');
+        } else {
+          state.keys = { ...state.keys, ...parsed.keys };
+          state.vaultEncrypted = false;
+          state.vaultUnlocked = true;
+          updateVaultLockUI();
+          if (state.keys.githubPat) {
+            await connectGitHubWithPat();
+          } else {
+            activateDemoMode(true);
+          }
+        }
+      } catch (e) {
+        console.error(e);
+        activateDemoMode(true);
+      }
+    }
+
+    async function unlockEncryptedVault() {
+      const pass = document.getElementById('unlockPassphraseInput').value;
+      if (!pass) return showToast('Please enter your vault passphrase.', 'warning');
+      try {
+        const raw = JSON.parse(localStorage.getItem('repoforge_vault_v1'));
+        const decryptedKeys = await decryptSecrets(raw, pass);
+        state.keys = { ...state.keys, ...decryptedKeys };
+        state.vaultUnlocked = true;
+        closeModal('unlockVaultModal');
+        updateVaultLockUI();
+        showToast('Vault decrypted successfully.', 'success');
+        if (state.keys.githubPat) {
+          await connectGitHubWithPat();
+        } else {
+          activateDemoMode(true);
+        }
+      } catch (err) {
+        showToast('Invalid passphrase. Could not decrypt vault.', 'error');
+      }
+    }
+
+    function updateVaultLockUI() {
+      const icon = document.getElementById('vaultLockIcon');
+      if (state.vaultEncrypted) {
+        icon.className = state.vaultUnlocked
+          ? 'fa-solid fa-lock-open text-xs text-emerald-400'
+          : 'fa-solid fa-lock text-xs text-amber-400';
+      } else {
+        icon.className = 'fa-solid fa-unlock text-xs text-slate-400';
+      }
+    }
+
+    function toggleVaultLockQuick() {
+      if (state.vaultEncrypted && !state.vaultUnlocked) {
+        document.getElementById('unlockVaultModal').classList.remove('hidden');
+      } else {
+        openSettingsModal();
+      }
+    }
+
+    function openSettingsModal() {
+      document.getElementById('inputGithubPat').value = state.keys.githubPat || '';
+      document.getElementById('inputGeminiKey').value = state.keys.geminiKey || '';
+      document.getElementById('inputClaudeKey').value = state.keys.claudeKey || '';
+      document.getElementById('inputOpenaiKey').value = state.keys.openaiKey || '';
+      document.getElementById('toggleEncryptionCheckbox').checked = state.vaultEncrypted;
+      togglePassphraseRow();
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    function togglePassphraseRow() {
+      const checked = document.getElementById('toggleEncryptionCheckbox').checked;
+      document.getElementById('passphraseInputRow').classList.toggle('hidden', !checked);
+    }
+
+    async function saveSettings() {
+      const newKeys = {
+        githubPat: document.getElementById('inputGithubPat').value.trim(),
+        geminiKey: document.getElementById('inputGeminiKey').value.trim(),
+        claudeKey: document.getElementById('inputClaudeKey').value.trim(),
+        openaiKey: document.getElementById('inputOpenaiKey').value.trim()
+      };
+      const wantEncryption = document.getElementById('toggleEncryptionCheckbox').checked;
+      const passphrase = document.getElementById('vaultPassphraseInput').value;
+
+      if (wantEncryption && !passphrase) {
+        return showToast('Enter a passphrase to enable AES-GCM vault encryption.', 'warning');
+      }
+
+      try {
+        if (wantEncryption) {
+          const encryptedPayload = await encryptSecrets(newKeys, passphrase);
+          localStorage.setItem('repoforge_vault_v1', JSON.stringify(encryptedPayload));
+          state.vaultEncrypted = true;
+          state.vaultUnlocked = true;
+        } else {
+          localStorage.setItem('repoforge_vault_v1', JSON.stringify({ encrypted: false, keys: newKeys }));
+          state.vaultEncrypted = false;
+          state.vaultUnlocked = true;
+        }
+        state.keys = newKeys;
+        updateVaultLockUI();
+        closeModal('settingsModal');
+        showToast('Settings saved locally.', 'success');
+
+        if (state.keys.githubPat) {
+          await connectGitHubWithPat();
+        } else if (state.isDemo) {
+          showToast('AI keys updated! Ready to test in Demo Repo.', 'info');
+        }
+      } catch (err) {
+        showToast('Failed to save vault: ' + err.message, 'error');
+      }
+    }
+
+    function exportVaultJSON() {
+      const raw = localStorage.getItem('repoforge_vault_v1');
+      if (!raw) return showToast('No saved vault to export yet. Click Save first.', 'warning');
+      const blob = new Blob([raw], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `repoforge-vault-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Vault JSON exported.', 'success');
+    }
+
+    function importVaultJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.keys && !parsed.encrypted) throw new Error('Invalid vault format');
+          localStorage.setItem('repoforge_vault_v1', JSON.stringify(parsed));
+          closeModal('settingsModal');
+          await loadVaultFromStorage();
+          showToast('Vault imported successfully.', 'success');
+        } catch (err) {
+          showToast('Invalid vault JSON file.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== DEMO MODE ====================
+    function activateDemoMode(silent = false) {
+      state.isDemo = true;
+      const badge = document.getElementById('modeBadge');
+      badge.textContent = 'Demo Mode';
+      badge.className = 'text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30';
+
+      state.repos = [{
+        full_name: DEMO_REPO_DATA.full_name,
+        owner: { login: DEMO_REPO_DATA.owner },
+        name: DEMO_REPO_DATA.repo,
+        default_branch: DEMO_REPO_DATA.default_branch,
+        private: false
+      }];
+
+      state.currentRepo = {
+        owner: DEMO_REPO_DATA.owner,
+        repo: DEMO_REPO_DATA.repo,
+        full_name: DEMO_REPO_DATA.full_name,
+        default_branch: DEMO_REPO_DATA.default_branch
+      };
+      state.branches = [...DEMO_REPO_DATA.branches];
+      state.currentBranch = 'main';
+      state.fileCache = {};
+      state.tree = [];
+
+      Object.entries(DEMO_REPO_DATA.files).forEach(([path, fileObj]) => {
+        state.tree.push({ path, sha: fileObj.sha, type: 'blob', size: fileObj.content.length });
+        state.fileCache[path] = {
+          content: fileObj.content,
+          originalContent: fileObj.content,
+          sha: fileObj.sha,
+          dirty: false
+        };
+      });
+
+      state.selectedContextPaths = new Set(['index.html', 'app.js']);
+      renderRepoDropdown();
+      renderBranchDropdown();
+      renderFileTree();
+      updateContextMetrics();
+      openFile('app.js');
+
+      if (!silent) showToast('Demo repository loaded. No API keys required to test!', 'warning');
+    }
+
+    // ==================== GITHUB REST API INTEGRATION ====================
+    async function githubFetch(endpoint, options = {}) {
+      const url = endpoint.startsWith('http') ? endpoint : `https://api.github.com${endpoint}`;
+      const headers = {
+        'Accept': 'application/vnd.github+json',
+        'Authorization': `Bearer ${state.keys.githubPat}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        ...(options.headers || {})
+      };
+      const res = await fetch(url, { ...options, headers });
+      if (!res.ok) {
+        let detail = res.statusText;
+        try {
+          const errJson = await res.json();
+          detail = errJson.message || detail;
+        } catch (_) {}
+        throw new Error(`GitHub API (${res.status}): ${detail}`);
+      }
+      return res.json();
+    }
+
+    async function connectGitHubWithPat() {
+      try {
+        showToast('Fetching your GitHub repositories...', 'info');
+        const repos = await githubFetch('/user/repos?per_page=100&sort=updated');
+        if (!Array.isArray(repos) || repos.length === 0) {
+          showToast('No repositories found for this token.', 'warning');
+          return;
+        }
+        state.isDemo = false;
+        state.repos = repos;
+
+        const badge = document.getElementById('modeBadge');
+        badge.textContent = 'GitHub Live';
+        badge.className = 'text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+
+        renderRepoDropdown();
+        await selectRepository(repos[0]);
+        showToast(`Connected! Loaded ${repos.length} repositories.`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function refreshRepos() {
+      if (!state.keys.githubPat) {
+        openSettingsModal();
+        return showToast('Add a GitHub PAT first to sync live repositories.', 'warning');
+      }
+      await connectGitHubWithPat();
+    }
+
+    function toggleRepoMenu() {
+      const menu = document.getElementById('repoMenu');
+      menu.classList.toggle('hidden');
+      if (!menu.classList.contains('hidden')) {
+        document.getElementById('repoSearchInput').focus();
+      }
+    }
+
+    function filterRepos(query) {
+      renderRepoDropdown(query.toLowerCase());
+    }
+
+    function renderRepoDropdown(filter = '') {
+      const container = document.getElementById('repoListContainer');
+      document.getElementById('currentRepoLabel').textContent = state.currentRepo ? state.currentRepo.full_name : 'Select Repo';
+
+      const filtered = state.repos.filter(r => r.full_name.toLowerCase().includes(filter));
+      container.innerHTML = filtered.map(r => {
+        const isCurrent = state.currentRepo && state.currentRepo.full_name === r.full_name;
+        return `
+          <button onclick='handleRepoPick(${JSON.stringify(r.full_name)})' class="w-full text-left px-2.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2 transition ${isCurrent ? 'bg-sky-600/20 text-sky-300 border border-sky-500/30' : 'hover:bg-slate-800 text-slate-200'}">
+            <span class="truncate font-medium">${escapeHtml(r.full_name)}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-950 text-slate-400 shrink-0">${r.private ? 'Private' : 'Public'}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    async function handleRepoPick(fullName) {
+      document.getElementById('repoMenu').classList.add('hidden');
+      if (fullName === DEMO_REPO_DATA.full_name) {
+        activateDemoMode();
+        return;
+      }
+      const repoObj = state.repos.find(r => r.full_name === fullName);
+      if (repoObj) await selectRepository(repoObj);
+    }
+
+    async function selectRepository(repoObj) {
+      state.currentRepo = {
+        owner: repoObj.owner.login,
+        repo: repoObj.name,
+        full_name: repoObj.full_name,
+        default_branch: repoObj.default_branch || 'main'
+      };
+      document.getElementById('currentRepoLabel').textContent = state.currentRepo.full_name;
+      state.selectedContextPaths.clear();
+      state.fileCache = {};
+      state.activeFilePath = null;
+      resetCodeViewer();
+
+      try {
+        const branchesData = await githubFetch(`/repos/${state.currentRepo.owner}/${state.currentRepo.repo}/branches?per_page=100`);
+        state.branches = branchesData.map(b => b.name);
+        state.currentBranch = state.branches.includes(state.currentRepo.default_branch)
+          ? state.currentRepo.default_branch
+          : (state.branches[0] || 'main');
+
+        renderBranchDropdown();
+        await loadRepoTree();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderBranchDropdown() {
+      const sel = document.getElementById('branchSelect');
+      sel.innerHTML = state.branches.map(b =>
+        `<option value="${escapeHtml(b)}" ${b === state.currentBranch ? 'selected' : ''}>${escapeHtml(b)}</option>`
+      ).join('');
+    }
+
+    async function switchBranch(branchName) {
+      state.currentBranch = branchName;
+      if (state.isDemo) {
+        showToast(`Switched to demo branch '${branchName}'`, 'info');
+        return;
+      }
+      state.fileCache = {};
+      state.activeFilePath = null;
+      resetCodeViewer();
+      await loadRepoTree();
+      showToast(`Loaded branch '${branchName}'`, 'info');
+    }
+
+    async function loadRepoTree() {
+      if (state.isDemo) return;
+      const { owner, repo } = state.currentRepo;
+      try {
+        const treeRes = await githubFetch(`/repos/${owner}/${repo}/git/trees/${encodeURIComponent(state.currentBranch)}?recursive=1`);
+        state.tree = (treeRes.tree || [])
+          .filter(item => item.type === 'blob')
+          .sort((a, b) => a.path.localeCompare(b.path));
+        renderFileTree();
+        updateContextMetrics();
+      } catch (err) {
+        showToast('Could not load file tree: ' + err.message, 'error');
+      }
+    }
+
+    // ==================== FILE TREE & CONTEXT SELECTION ====================
+    function renderFileTree() {
+      const container = document.getElementById('fileTreeContainer');
+      const filter = document.getElementById('fileFilterInput').value.toLowerCase().trim();
+      const filteredFiles = state.tree.filter(f => f.path.toLowerCase().includes(filter));
+
+      document.getElementById('fileCountBadge').textContent = state.tree.length;
+
+      if (filteredFiles.length === 0) {
+        container.innerHTML = `<div class="p-4 text-center text-slate-500 text-xs">No matching files found.</div>`;
+        return;
+      }
+
+      container.innerHTML = filteredFiles.map(file => {
+        const isSelected = state.selectedContextPaths.has(file.path);
+        const isActive = state.activeFilePath === file.path;
+        const isDirty = state.fileCache[file.path]?.dirty;
+        const iconClass = getFileIcon(file.path);
+
+        return `
+          <div class="group flex items-center gap-2 px-2 py-1.5 rounded-xl cursor-pointer transition ${isActive ? 'bg-sky-600/20 text-sky-200 border border-sky-500/30' : 'hover:bg-slate-800/70 text-slate-300'}">
+            <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleContextFile('${escapeAttr(file.path)}', this.checked)" onclick="event.stopPropagation()" aria-label="Attach ${escapeAttr(file.path)} to AI context" class="w-3.5 h-3.5 rounded accent-sky-500 cursor-pointer shrink-0" />
+            <div onclick="openFile('${escapeAttr(file.path)}')" class="flex-1 flex items-center gap-2 min-w-0">
+              <i class="${iconClass} text-xs shrink-0"></i>
+              <span class="font-mono truncate text-[11px]">${escapeHtml(file.path)}</span>
+              ${isDirty ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>' : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getFileIcon(path) {
+      if (path.endsWith('.js') || path.endsWith('.ts') || path.endsWith('.jsx') || path.endsWith('.tsx')) return 'fa-brands fa-js text-amber-400';
+      if (path.endsWith('.html')) return 'fa-brands fa-html5 text-orange-400';
+      if (path.endsWith('.css')) return 'fa-brands fa-css3-alt text-sky-400';
+      if (path.endsWith('.py')) return 'fa-brands fa-python text-emerald-400';
+      if (path.endsWith('.md')) return 'fa-brands fa-markdown text-slate-300';
+      if (path.endsWith('.json')) return 'fa-solid fa-brackets-curly text-yellow-300';
+      return 'fa-regular fa-file-code text-slate-400';
+    }
+
+    async function ensureFileContent(path) {
+      if (state.fileCache[path] && typeof state.fileCache[path].content === 'string') {
+        return state.fileCache[path];
+      }
+      if (state.isDemo) {
+        return state.fileCache[path] || { content: '', sha: null, dirty: false };
+      }
+      const { owner, repo } = state.currentRepo;
+      const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+      const data = await githubFetch(`/repos/${owner}/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(state.currentBranch)}`);
+      // Decode base64 UTF-8 safely
+      const binary = atob(data.content.replace(/\n/g, ''));
+      const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+      const decodedContent = new TextDecoder().decode(bytes);
+
+      state.fileCache[path] = {
+        content: decodedContent,
+        originalContent: decodedContent,
+        sha: data.sha,
+        dirty: false
+      };
+      return state.fileCache[path];
+    }
+
+    async function toggleContextFile(path, checked) {
+      if (checked) {
+        state.selectedContextPaths.add(path);
+        try {
+          await ensureFileContent(path);
+        } catch (err) {
+          showToast(`Failed to fetch ${path}: ${err.message}`, 'error');
+          state.selectedContextPaths.delete(path);
+        }
+      } else {
+        state.selectedContextPaths.delete(path);
+      }
+      renderFileTree();
+      updateContextMetrics();
+      updateActiveFileAttachButton();
+    }
+
+    function clearContextSelection() {
+      state.selectedContextPaths.clear();
+      renderFileTree();
+      updateContextMetrics();
+      updateActiveFileAttachButton();
+    }
+
+    function updateContextMetrics() {
+      const count = state.selectedContextPaths.size;
+      let totalChars = 0;
+      const pillsBar = document.getElementById('attachedPillsBar');
+      const pillsHtml = [];
+
+      state.selectedContextPaths.forEach(path => {
+        const content = state.fileCache[path]?.content || '';
+        totalChars += content.length;
+        const shortName = path.split('/').pop();
+        pillsHtml.push(`
+          <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 font-mono text-[10px] shrink-0">
+            <span>${escapeHtml(shortName)}</span>
+            <button onclick="toggleContextFile('${escapeAttr(path)}', false)" class="hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+          </span>
+        `);
+      });
+
+      pillsBar.innerHTML = pillsHtml.join('');
+      const estTokens = Math.round(totalChars / 4);
+      document.getElementById('selectedFilesCount').textContent = count;
+      document.getElementById('tokenCountEstimate').textContent = estTokens.toLocaleString();
+
+      const pct = Math.min(100, Math.round((estTokens / 64000) * 100));
+      document.getElementById('tokenBarFill').style.width = `${pct}%`;
+    }
+
+    // ==================== CODE VIEWER & INLINE EDITOR ====================
+    async function openFile(path) {
+      state.activeFilePath = path;
+      state.isEditingFile = false;
+      renderFileTree();
+
+      document.getElementById('activeFilePath').textContent = path;
+      document.getElementById('editorActions').classList.remove('hidden');
+      document.getElementById('editorActions').classList.add('flex');
+      document.getElementById('codeEmptyState').classList.add('hidden');
+      document.getElementById('codeEditorTextarea').classList.add('hidden');
+      document.getElementById('codeLinesContainer').classList.remove('hidden');
+      document.getElementById('editModeLabel').textContent = 'Edit';
+
+      // Switch to code tab on mobile automatically
+      if (window.innerWidth < 1024) {
+        switchMobileTab('code');
+      }
+
+      try {
+        const fileObj = await ensureFileContent(path);
+        renderHighlightedCode(fileObj.content, path);
+        updateDirtyIndicator();
+        updateActiveFileAttachButton();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function resetCodeViewer() {
+      document.getElementById('activeFilePath').textContent = 'Select a file from explorer';
+      document.getElementById('editorActions').classList.add('hidden');
+      document.getElementById('codeEmptyState').classList.remove('hidden');
+      document.getElementById('codeLinesContainer').classList.add('hidden');
+      document.getElementById('codeEditorTextarea').classList.add('hidden');
+    }
+
+    function renderHighlightedCode(content, path) {
+      const container = document.getElementById('codeLinesContainer');
+      let highlightedHtml = escapeHtml(content);
+
+      try {
+        if (window.hljs) {
+          const ext = path.split('.').pop();
+          if (hljs.getLanguage(ext)) {
+            highlightedHtml = hljs.highlight(content, { language: ext }).value;
+          } else {
+            highlightedHtml = hljs.highlightAuto(content).value;
+          }
+        }
+      } catch (_) {}
+
+      const lines = highlightedHtml.split('\n');
+      container.innerHTML = lines.map((lineHtml, idx) => `
+        <div class="code-line hover:bg-slate-900/80">
+          <span class="code-line-num">${idx + 1}</span>
+          <span class="code-line-text">${lineHtml || ' '}</span>
+        </div>
+      `).join('');
+    }
+
+    function toggleEditMode() {
+      if (!state.activeFilePath) return;
+      const fileObj = state.fileCache[state.activeFilePath];
+      if (!fileObj) return;
+
+      state.isEditingFile = !state.isEditingFile;
+      const viewer = document.getElementById('codeLinesContainer');
+      const textarea = document.getElementById('codeEditorTextarea');
+      const label = document.getElementById('editModeLabel');
+
+      if (state.isEditingFile) {
+        viewer.classList.add('hidden');
+        textarea.classList.remove('hidden');
+        textarea.value = fileObj.content;
+        textarea.focus();
+        label.textContent = 'Preview';
+      } else {
+        textarea.classList.add('hidden');
+        viewer.classList.remove('hidden');
+        renderHighlightedCode(fileObj.content, state.activeFilePath);
+        label.textContent = 'Edit';
+      }
+    }
+
+    function handleEditorInput(newValue) {
+      if (!state.activeFilePath) return;
+      const fileObj = state.fileCache[state.activeFilePath];
+      fileObj.content = newValue;
+      fileObj.dirty = fileObj.content !== fileObj.originalContent;
+      updateDirtyIndicator();
+      renderFileTree();
+      updateContextMetrics();
+    }
+
+    function updateDirtyIndicator() {
+      const isDirty = state.activeFilePath && state.fileCache[state.activeFilePath]?.dirty;
+      document.getElementById('dirtyFileIndicator').classList.toggle('hidden', !isDirty);
+    }
+
+    function updateActiveFileAttachButton() {
+      if (!state.activeFilePath) return;
+      const attached = state.selectedContextPaths.has(state.activeFilePath);
+      document.getElementById('attachActiveLabel').textContent = attached ? 'Attached ✓' : 'Attach to AI';
+    }
+
+    async function toggleAttachActiveFile() {
+      if (!state.activeFilePath) return;
+      const currentlyAttached = state.selectedContextPaths.has(state.activeFilePath);
+      await toggleContextFile(state.activeFilePath, !currentlyAttached);
+    }
+
+    function openNewFileModal() {
+      document.getElementById('newFilePathInput').value = '';
+      document.getElementById('newFileModal').classList.remove('hidden');
+      document.getElementById('newFilePathInput').focus();
+    }
+
+    function createNewFileLocally() {
+      const path = document.getElementById('newFilePathInput').value.trim().replace(/^\/+/, '');
+      if (!path) return showToast('Enter a valid file path.', 'warning');
+      if (!state.fileCache[path]) {
+        state.tree.push({ path, sha: null, type: 'blob', size: 0 });
+        state.tree.sort((a, b) => a.path.localeCompare(b.path));
+        state.fileCache[path] = { content: '', originalContent: '', sha: null, dirty: true };
+      }
+      state.selectedContextPaths.add(path);
+      closeModal('newFileModal');
+      renderFileTree();
+      updateContextMetrics();
+      openFile(path);
+      toggleEditMode();
+    }
+
+    function openCommitModalForActiveFile() {
+      if (!state.activeFilePath) return;
+      const fileObj = state.fileCache[state.activeFilePath];
+      openDiffModal({
+        path: state.activeFilePath,
+        oldContent: fileObj.originalContent || '',
+        newContent: fileObj.content,
+        sha: fileObj.sha,
+        isNew: !fileObj.sha,
+        suggestedMessage: `${fileObj.sha ? 'update' : 'create'} ${state.activeFilePath}`
+      });
+    }
+
+    // ==================== MULTI-MODEL AI HARNESS ====================
+    function populateModelSelect() {
+      const provider = document.getElementById('aiProviderSelect').value;
+      state.provider = provider;
+      const select = document.getElementById('aiModelSelect');
+      const models = MODEL_CATALOG[provider] || [];
+      select.innerHTML = models.map(m => `<option value="${m.id}">${m.label}</option>`).join('');
+      state.model = models[0]?.id || '';
+    }
+
+    function handleProviderChange() {
+      populateModelSelect();
+    }
+
+    function handleModelSelectChange() {
+      state.model = document.getElementById('aiModelSelect').value;
+    }
+
+    function toggleCustomModelInput() {
+      const row = document.getElementById('customModelRow');
+      row.classList.toggle('hidden');
+      if (!row.classList.contains('hidden')) {
+        document.getElementById('customModelInput').focus();
+      }
+    }
+
+    function applyCustomModel(val) {
+      const trimmed = val.trim();
+      if (!trimmed) return;
+      state.model = trimmed;
+      const select = document.getElementById('aiModelSelect');
+      const opt = document.createElement('option');
+      opt.value = trimmed;
+      opt.textContent = trimmed;
+      opt.selected = true;
+      select.appendChild(opt);
+      showToast(`Model set to ${trimmed}`, 'info');
+    }
+
+    function fillQuickPrompt(text) {
+      const input = document.getElementById('chatPromptInput');
+      input.value = text;
+      input.focus();
+    }
+
+    function handlePromptKeydown(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendPromptToAI();
+      }
+    }
+
+    function clearChatHistory() {
+      state.chatHistory = [];
+      const container = document.getElementById('chatMessagesContainer');
+      container.innerHTML = `<div class="text-center text-[11px] text-slate-500 py-3">Conversation cleared.</div>`;
+    }
+
+    function buildContextPayload() {
+      const files = [];
+      state.selectedContextPaths.forEach(path => {
+        const content = state.fileCache[path]?.content ?? '';
+        files.push(`--- FILE: ${path} ---\n\`\`\`\n${content}\n\`\`\``);
+      });
+      const repoHeader = `Repository: ${state.currentRepo?.full_name || 'unknown'} (Branch: ${state.currentBranch})\nAvailable Files: ${state.tree.map(f => f.path).join(', ')}`;
+      return files.length > 0
+        ? `${repoHeader}\n\nAttached Context Files:\n${files.join('\n\n')}`
+        : `${repoHeader}\n\n(No specific file contents attached.)`;
+    }
+
+    async function sendPromptToAI() {
+      const input = document.getElementById('chatPromptInput');
+      const userPrompt = input.value.trim();
+      if (!userPrompt) return;
+
+      input.value = '';
+      appendChatBubble('user', userPrompt);
+      state.chatHistory.push({ role: 'user', text: userPrompt });
+
+      const loadingId = appendLoadingBubble();
+      const sendBtn = document.getElementById('sendPromptBtn');
+      sendBtn.disabled = true;
+
+      try {
+        const contextBlock = buildContextPayload();
+        let assistantReply = '';
+
+        const hasKeyForProvider =
+          (state.provider === 'gemini' && state.keys.geminiKey) ||
+          (state.provider === 'claude' && state.keys.claudeKey) ||
+          (state.provider === 'openai' && state.keys.openaiKey);
+
+        if (!hasKeyForProvider && state.isDemo) {
+          assistantReply = await generateSimulatedDemoReply(userPrompt);
+        } else {
+          if (!hasKeyForProvider) {
+            throw new Error(`Missing API key for ${state.provider.toUpperCase()}. Open "Keys & Vault" to add your key or switch to Demo Mode.`);
+          }
+          if (state.provider === 'gemini') {
+            assistantReply = await callGeminiAPI(userPrompt, contextBlock);
+          } else if (state.provider === 'claude') {
+            assistantReply = await callClaudeAPI(userPrompt, contextBlock);
+          } else if (state.provider === 'openai') {
+            assistantReply = await callOpenAIAPI(userPrompt, contextBlock);
+          }
+        }
+
+        removeLoadingBubble(loadingId);
+        const proposedEdits = parseProposedFileEdits(assistantReply);
+        state.chatHistory.push({ role: 'assistant', text: assistantReply, diffs: proposedEdits });
+        appendChatBubble('assistant', assistantReply, proposedEdits);
+
+        if (proposedEdits.length > 0 && window.innerWidth < 1024 && state.mobileTab !== 'chat') {
+          document.getElementById('mobileDiffBadge').classList.remove('hidden');
+        }
+      } catch (err) {
+        removeLoadingBubble(loadingId);
+        appendChatBubble('assistant', `⚠️ **Error:** ${err.message}`);
+        showToast(err.message, 'error');
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    // 1. Google Gemini API Call
+    async function callGeminiAPI(userPrompt, contextBlock) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent?key=${encodeURIComponent(state.keys.geminiKey)}`;
+      const contents = state.chatHistory.slice(-6).map((msg, idx, arr) => {
+        const isLast = idx === arr.length - 1;
+        return {
+          role: msg.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: isLast ? `${contextBlock}\n\nUser Request:\n${msg.text}` : msg.text }]
+        };
+      });
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_ENGINEER_PROMPT }] },
+          contents,
+          generationConfig: { temperature: 0.25 }
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || `Gemini HTTP ${res.status}`);
+      return data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || 'No response returned from Gemini.';
+    }
+
+    // 2. Anthropic Claude API Call (with direct-browser-access header)
+    async function callClaudeAPI(userPrompt, contextBlock) {
+      const messages = state.chatHistory.slice(-6).map((msg, idx, arr) => {
+        const isLast = idx === arr.length - 1;
+        return {
+          role: msg.role,
+          content: isLast ? `${contextBlock}\n\nUser Request:\n${msg.text}` : msg.text
+        };
+      });
+
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': state.keys.claudeKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: state.model,
+          max_tokens: 4096,
+          system: SYSTEM_ENGINEER_PROMPT,
+          messages
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || `Claude HTTP ${res.status}`);
+      return data.content?.map(c => c.text).join('') || 'No response returned from Claude.';
+    }
+
+    // 3. OpenAI ChatGPT API Call
+    async function callOpenAIAPI(userPrompt, contextBlock) {
+      const messages = [
+        { role: 'system', content: SYSTEM_ENGINEER_PROMPT },
+        ...state.chatHistory.slice(-6).map((msg, idx, arr) => {
+          const isLast = idx === arr.length - 1;
+          return {
+            role: msg.role,
+            content: isLast ? `${contextBlock}\n\nUser Request:\n${msg.text}` : msg.text
+          };
+        })
+      ];
+
+      const bodyPayload = { model: state.model, messages };
+      if (!state.model.startsWith('o3') && !state.model.startsWith('o1')) {
+        bodyPayload.temperature = 0.25;
+      }
+
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${state.keys.openaiKey}`
+        },
+        body: JSON.stringify(bodyPayload)
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || `OpenAI HTTP ${res.status}`);
+      return data.choices?.[0]?.message?.content || 'No response returned from OpenAI.';
+    }
+
+    // Simulated Sandbox Response when in Demo Mode without keys
+    async function generateSimulatedDemoReply(prompt) {
+      await new Promise(r => setTimeout(r, 950));
+      const lower = prompt.toLowerCase();
+
+      if (lower.includes('theme') || lower.includes('light')) {
+        return `I have added a clean **Dark / Light Theme Toggle** to \`index.html\` and \`app.js\` while preserving the responsive card styling.\n\n\`\`\`html file="index.html"\n<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n  <title>WeatherPulse</title>\n  <link rel="stylesheet" href="styles.css" />\n</head>\n<body>\n  <main class="card">\n    <header class="card-header">\n      <h1 id="cityName">Cork, IE</h1>\n      <div style="display:flex;gap:8px;align-items:center;">\n        <button id="themeToggleBtn" type="button" aria-label="Toggle theme">☀️</button>\n        <select id="citySelect">\n          <option value="Cork">Cork, IE</option>\n          <option value="Tokyo">Tokyo, JP</option>\n          <option value="San Francisco">San Francisco, US</option>\n        </select>\n      </div>\n    </header>\n    <section class="weather-now">\n      <div id="tempDisplay" class="temp">14°C</div>\n      <div id="conditionDisplay" class="condition">Partly Cloudy</div>\n    </section>\n    <div id="forecastContainer" class="forecast-grid"></div>\n  </main>\n  <script src="app.js"><\/script>\n</body>\n</html>\n\`\`\`\n\n\`\`\`javascript file="app.js"\nconst WEATHER_DATA = {\n  'Cork': { temp: '14°C', condition: 'Atlantic Breeze' },\n  'Tokyo': { temp: '22°C', condition: 'Clear Skies' },\n  'San Francisco': { temp: '16°C', condition: 'Coastal Fog' }\n};\n\nconst citySelect = document.getElementById('citySelect');\nconst cityName = document.getElementById('cityName');\nconst tempDisplay = document.getElementById('tempDisplay');\nconst conditionDisplay = document.getElementById('conditionDisplay');\nconst themeToggleBtn = document.getElementById('themeToggleBtn');\n\nlet isLight = false;\nthemeToggleBtn.addEventListener('click', () => {\n  isLight = !isLight;\n  document.documentElement.style.setProperty('--bg', isLight ? '#f1f5f9' : '#0f172a');\n  document.documentElement.style.setProperty('--card', isLight ? '#ffffff' : '#1e293b');\n  document.documentElement.style.setProperty('--text', isLight ? '#0f172a' : '#f8fafc');\n  themeToggleBtn.textContent = isLight ? '🌙' : '☀️';\n});\n\nfunction updateWeather(city) {\n  const data = WEATHER_DATA[city] || WEATHER_DATA['Cork'];\n  cityName.textContent = city;\n  tempDisplay.textContent = data.temp;\n  conditionDisplay.textContent = data.condition;\n}\n\ncitySelect.addEventListener('change', (e) => updateWeather(e.target.value));\nupdateWeather('Cork');\n\`\`\`\n\nCommit suggestion: feat(ui): add interactive light and dark theme switcher`;
+      }
+
+      return `Here is an updated \`app.js\` implementing a **5-Day Weather Forecast** renderer with dynamic cards for each city.\n\n\`\`\`javascript file="app.js"\nconst WEATHER_DATA = {\n  'Cork': {\n    temp: '14°C',\n    condition: 'Atlantic Breeze',\n    forecast: ['Thu 14°', 'Fri 13°', 'Sat 15°', 'Sun 16°', 'Mon 14°']\n  },\n  'Tokyo': {\n    temp: '22°C',\n    condition: 'Clear Skies',\n    forecast: ['Thu 22°', 'Fri 24°', 'Sat 21°', 'Sun 23°', 'Mon 25°']\n  },\n  'San Francisco': {\n    temp: '16°C',\n    condition: 'Coastal Fog',\n    forecast: ['Thu 16°', 'Fri 17°', 'Sat 18°', 'Sun 16°', 'Mon 15°']\n  }\n};\n\nconst citySelect = document.getElementById('citySelect');\nconst cityName = document.getElementById('cityName');\nconst tempDisplay = document.getElementById('tempDisplay');\nconst conditionDisplay = document.getElementById('conditionDisplay');\nconst forecastContainer = document.getElementById('forecastContainer');\n\nfunction updateWeather(city) {\n  const data = WEATHER_DATA[city] || WEATHER_DATA['Cork'];\n  cityName.textContent = city;\n  tempDisplay.textContent = data.temp;\n  conditionDisplay.textContent = data.condition;\n  forecastContainer.innerHTML = data.forecast\n    .map(day => \`<span style="display:inline-block;margin:6px 6px 0 0;padding:6px 10px;border-radius:8px;background:rgba(56,189,248,0.15);font-size:12px;">\${day}</span>\`)\n    .join('');\n}\n\ncitySelect.addEventListener('change', (e) => updateWeather(e.target.value));\nupdateWeather('Cork');\n\`\`\`\n\nCommit suggestion: feat(forecast): render 5-day city forecast badges`;
+    }
+
+    // ==================== PARSE FILE BLOCKS & RENDER CHAT ====================
+    function parseProposedFileEdits(markdownText) {
+      const regex = /```[a-zA-Z0-9_-]*\s+file=["']?([^"'\n]+)["']?\s*\n([\s\S]*?)```/g;
+      const edits = [];
+      let match;
+
+      // Extract optional commit suggestion
+      const commitMatch = markdownText.match(/Commit suggestion:\s*(.+)/i);
+      const suggestedCommit = commitMatch ? commitMatch[1].trim() : '';
+
+      while ((match = regex.exec(markdownText)) !== null) {
+        const path = match[1].trim();
+        const newContent = match[2];
+        const existing = state.fileCache[path];
+        edits.push({
+          path,
+          oldContent: existing ? existing.content : '',
+          newContent,
+          sha: existing ? existing.sha : null,
+          isNew: !existing,
+          suggestedMessage: suggestedCommit || `${existing ? 'update' : 'add'} ${path}`
+        });
+      }
+      return edits;
+    }
+
+    function appendChatBubble(role, text, proposedEdits = []) {
+      const container = document.getElementById('chatMessagesContainer');
+      const wrapper = document.createElement('div');
+      wrapper.className = `flex flex-col ${role === 'user' ? 'items-end' : 'items-start'} space-y-2`;
+
+      if (role === 'user') {
+        wrapper.innerHTML = `
+          <div class="max-w-[88%] rounded-2xl rounded-br-sm bg-sky-600 text-white px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed shadow-md">
+            ${escapeHtml(text).replace(/\n/g, '<br/>')}
+          </div>
+        `;
+      } else {
+        // Strip raw fenced file blocks from prose bubble so the interactive diff cards shine cleanly
+        const cleanedProse = text
+          .replace(/```[a-zA-Z0-9_-]*\s+file=["']?[^"'\n]+["']?\s*\n[\s\S]*?```/g, '')
+          .trim();
+
+        const providerBadge = `${state.provider.toUpperCase()} · ${state.model}`;
+        let diffCardsHtml = '';
+
+        if (proposedEdits.length > 0) {
+          diffCardsHtml = `
+            <div class="w-full space-y-2 pt-1">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                <i class="fa-solid fa-code-compare"></i>
+                <span>${proposedEdits.length} Proposed File Change${proposedEdits.length > 1 ? 's' : ''}</span>
+              </div>
+              ${proposedEdits.map((edit, idx) => {
+                const diffJsonAttr = encodeURIComponent(JSON.stringify(edit));
+                return `
+                  <div class="rounded-xl bg-slate-950 border border-slate-700/90 p-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded ${edit.isNew ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
+                          ${edit.isNew ? 'NEW' : 'EDIT'}
+                        </span>
+                        <span class="font-mono text-xs text-slate-100 truncate">${escapeHtml(edit.path)}</span>
+                      </div>
+                      <p class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(edit.suggestedMessage)}</p>
+                    </div>
+                    <button onclick="openDiffModalFromEncoded('${diffJsonAttr}')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold shrink-0 flex items-center gap-1.5 shadow transition">
+                      <i class="fa-solid fa-code-compare"></i>
+                      <span>Review & Commit</span>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+
+        wrapper.innerHTML = `
+          <div class="w-full rounded-2xl rounded-bl-sm bg-slate-900 border border-slate-800 p-3.5 text-xs sm:text-sm space-y-2.5">
+            <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 border-b border-slate-800/80 pb-1.5">
+              <span class="text-sky-400 font-semibold">${escapeHtml(providerBadge)}</span>
+              <span>${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+            <div class="text-slate-200 leading-relaxed space-y-2 break-words">${formatSimpleMarkdown(cleanedProse || 'Generated file updates below:')}</div>
+            ${diffCardsHtml}
+          </div>
+        `;
+      }
+
+      container.appendChild(wrapper);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function appendLoadingBubble() {
+      const id = 'loading-' + Date.now();
+      const container = document.getElementById('chatMessagesContainer');
+      const div = document.createElement('div');
+      div.id = id;
+      div.className = 'flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-slate-900 border border-slate-800 w-fit text-xs text-slate-400';
+      div.innerHTML = `<div class="dot-pulse flex gap-1"><span></span><span></span><span></span></div><span>${escapeHtml(state.model)} is coding...</span>`;
+      container.appendChild(div);
+      container.scrollTop = container.scrollHeight;
+      return id;
+    }
+
+    function removeLoadingBubble(id) {
+      const el = document.getElementById(id);
+      if (el) el.remove();
+    }
+
+    // ==================== DIFF ENGINE & GITHUB COMMITS ====================
+    function openDiffModalFromEncoded(encoded) {
+      const data = JSON.parse(decodeURIComponent(encoded));
+      openDiffModal(data);
+    }
+
+    function openDiffModal(diffData) {
+      state.pendingDiffModalData = diffData;
+      document.getElementById('diffFilePathTitle').textContent = diffData.path;
+      document.getElementById('diffActionBadge').textContent = diffData.isNew ? 'New File' : 'Modified';
+      document.getElementById('diffTargetBranch').textContent = state.currentBranch;
+      document.getElementById('diffCommitMessageInput').value = diffData.suggestedMessage || `update ${diffData.path}`;
+
+      const diffLines = computeLineDiff(diffData.oldContent || '', diffData.newContent || '');
+      const container = document.getElementById('diffContentContainer');
+      container.innerHTML = diffLines.map(item => {
+        const cls = item.type === 'add' ? 'diff-add text-emerald-200' : item.type === 'del' ? 'diff-del text-rose-200' : 'diff-ctx text-slate-400';
+        const prefix = item.type === 'add' ? '+' : item.type === 'del' ? '-' : ' ';
+        return `<div class="px-2 py-0.5 whitespace-pre ${cls}"><span class="select-none opacity-60 mr-2">${prefix}</span>${escapeHtml(item.line)}</div>`;
+      }).join('');
+
+      document.getElementById('diffModal').classList.remove('hidden');
+    }
+
+    function computeLineDiff(oldText, newText) {
+      const oldLines = oldText ? oldText.split('\n') : [];
+      const newLines = newText ? newText.split('\n') : [];
+      // Myers-lite LCS line diff for crisp visual comparison
+      const m = oldLines.length;
+      const n = newLines.length;
+      if (m * n > 250000) {
+        return [
+          ...oldLines.map(line => ({ type: 'del', line })),
+          ...newLines.map(line => ({ type: 'add', line }))
+        ];
+      }
+      const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+      for (let i = m - 1; i >= 0; i--) {
+        for (let j = n - 1; j >= 0; j--) {
+          dp[i][j] = oldLines[i] === newLines[j]
+            ? dp[i + 1][j + 1] + 1
+            : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+      const result = [];
+      let i = 0, j = 0;
+      while (i < m && j < n) {
+        if (oldLines[i] === newLines[j]) {
+          result.push({ type: 'ctx', line: oldLines[i] });
+          i++; j++;
+        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+          result.push({ type: 'del', line: oldLines[i] });
+          i++;
+        } else {
+          result.push({ type: 'add', line: newLines[j] });
+          j++;
+        }
+      }
+      while (i < m) result.push({ type: 'del', line: oldLines[i++] });
+      while (j < n) result.push({ type: 'add', line: newLines[j++] });
+      return result;
+    }
+
+    function applyDiffLocallyOnly() {
+      const data = state.pendingDiffModalData;
+      if (!data) return;
+
+      if (!state.tree.some(f => f.path === data.path)) {
+        state.tree.push({ path: data.path, sha: null, type: 'blob', size: data.newContent.length });
+        state.tree.sort((a, b) => a.path.localeCompare(b.path));
+      }
+
+      const prevOriginal = state.fileCache[data.path]?.originalContent ?? '';
+      const prevSha = state.fileCache[data.path]?.sha ?? data.sha ?? null;
+
+      state.fileCache[data.path] = {
+        content: data.newContent,
+        originalContent: prevOriginal,
+        sha: prevSha,
+        dirty: data.newContent !== prevOriginal
+      };
+
+      state.selectedContextPaths.add(data.path);
+      closeModal('diffModal');
+      renderFileTree();
+      updateContextMetrics();
+      openFile(data.path);
+      showToast(`Loaded ${data.path} into local editor.`, 'info');
+    }
+
+    async function commitCurrentDiff() {
+      const data = state.pendingDiffModalData;
+      if (!data) return;
+      const message = document.getElementById('diffCommitMessageInput').value.trim() || `update ${data.path}`;
+      const btn = document.getElementById('confirmCommitBtn');
+      btn.disabled = true;
+
+      try {
+        if (state.isDemo) {
+          await new Promise(r => setTimeout(r, 450));
+          const fakeSha = 'demo-sha-' + Math.random().toString(36).slice(2, 9);
+          if (!state.tree.some(f => f.path === data.path)) {
+            state.tree.push({ path: data.path, sha: fakeSha, type: 'blob', size: data.newContent.length });
+            state.tree.sort((a, b) => a.path.localeCompare(b.path));
+          }
+          state.fileCache[data.path] = {
+            content: data.newContent,
+            originalContent: data.newContent,
+            sha: fakeSha,
+            dirty: false
+          };
+          DEMO_REPO_DATA.files[data.path] = { sha: fakeSha, content: data.newContent };
+          closeModal('diffModal');
+          renderFileTree();
+          openFile(data.path);
+          showToast(`[Demo] Committed "${message}" to ${state.currentBranch}!`, 'success');
+          return;
+        }
+
+        // Live GitHub Contents API Commit
+        const { owner, repo } = state.currentRepo;
+        const encodedPath = data.path.split('/').map(encodeURIComponent).join('/');
+
+        // Encode UTF-8 string to Base64
+        const utf8Bytes = new TextEncoder().encode(data.newContent);
+        const base64Content = btoa(String.fromCharCode(...utf8Bytes));
+
+        // Fetch latest SHA if editing an existing file to prevent 409 conflict
+        let currentSha = state.fileCache[data.path]?.sha || data.sha;
+        if (!currentSha) {
+          try {
+            const existingMeta = await githubFetch(`/repos/${owner}/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(state.currentBranch)}`);
+            currentSha = existingMeta.sha;
+          } catch (_) {
+            // File does not exist yet on branch -> creation commit
+          }
+        }
+
+        const payload = {
+          message,
+          content: base64Content,
+          branch: state.currentBranch
+        };
+        if (currentSha) payload.sha = currentSha;
+
+        const commitRes = await githubFetch(`/repos/${owner}/${repo}/contents/${encodedPath}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const newSha = commitRes.content?.sha || currentSha;
+        if (!state.tree.some(f => f.path === data.path)) {
+          state.tree.push({ path: data.path, sha: newSha, type: 'blob', size: data.newContent.length });
+          state.tree.sort((a, b) => a.path.localeCompare(b.path));
+        }
+
+        state.fileCache[data.path] = {
+          content: data.newContent,
+          originalContent: data.newContent,
+          sha: newSha,
+          dirty: false
+        };
+
+        closeModal('diffModal');
+        renderFileTree();
+        openFile(data.path);
+        showToast(`Committed ${data.path} to ${state.currentBranch}!`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ==================== BRANCH CREATION & PULL REQUESTS ====================
+    function openNewBranchModal() {
+      document.getElementById('sourceBranchReadonly').value = state.currentBranch;
+      document.getElementById('newBranchNameInput').value = '';
+      document.getElementById('newBranchModal').classList.remove('hidden');
+      document.getElementById('newBranchNameInput').focus();
+    }
+
+    async function createNewBranch() {
+      const newBranch = document.getElementById('newBranchNameInput').value.trim().replace(/\s+/g, '-');
+      if (!newBranch) return showToast('Enter a valid branch name.', 'warning');
+
+      try {
+        if (state.isDemo) {
+          if (!state.branches.includes(newBranch)) state.branches.push(newBranch);
+          state.currentBranch = newBranch;
+          renderBranchDropdown();
+          closeModal('newBranchModal');
+          showToast(`[Demo] Created & switched to branch '${newBranch}'`, 'success');
+          return;
+        }
+
+        const { owner, repo } = state.currentRepo;
+        const refData = await githubFetch(`/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(state.currentBranch)}`);
+        const baseSha = refData.object.sha;
+
+        await githubFetch(`/repos/${owner}/${repo}/git/refs`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ref: `refs/heads/${newBranch}`,
+            sha: baseSha
+          })
+        });
+
+        state.branches.push(newBranch);
+        state.currentBranch = newBranch;
+        renderBranchDropdown();
+        closeModal('newBranchModal');
+        showToast(`Created branch '${newBranch}'!`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function openPRModal() {
+      const baseSel = document.getElementById('prBaseBranch');
+      const headSel = document.getElementById('prHeadBranch');
+      const defaultBase = state.currentRepo?.default_branch || 'main';
+
+      baseSel.innerHTML = state.branches.map(b =>
+        `<option value="${escapeHtml(b)}" ${b === defaultBase ? 'selected' : ''}>${escapeHtml(b)}</option>`
+      ).join('');
+      headSel.innerHTML = state.branches.map(b =>
+        `<option value="${escapeHtml(b)}" ${b === state.currentBranch ? 'selected' : ''}>${escapeHtml(b)}</option>`
+      ).join('');
+
+      document.getElementById('prTitleInput').value = `feat: updates from ${state.currentBranch}`;
+      document.getElementById('prBodyInput').value = `Built and reviewed using **RepoForge AI Harness** (${state.provider} / ${state.model}).`;
+      document.getElementById('prModal').classList.remove('hidden');
+    }
+
+    async function submitPullRequest() {
+      const base = document.getElementById('prBaseBranch').value;
+      const head = document.getElementById('prHeadBranch').value;
+      const title = document.getElementById('prTitleInput').value.trim();
+      const body = document.getElementById('prBodyInput').value.trim();
+
+      if (base === head) return showToast('Head branch must be different from base branch.', 'warning');
+      if (!title) return showToast('Please enter a Pull Request title.', 'warning');
+
+      try {
+        if (state.isDemo) {
+          closeModal('prModal');
+          showToast(`[Demo] Opened Pull Request "${title}" (${head} → ${base})!`, 'success');
+          return;
+        }
+
+        const { owner, repo } = state.currentRepo;
+        const prRes = await githubFetch(`/repos/${owner}/${repo}/pulls`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, body, head, base })
+        });
+
+        closeModal('prModal');
+        showToast(`PR #${prRes.number} created!`, 'success');
+        if (prRes.html_url) {
+          appendChatBubble('assistant', `Pull Request **#${prRes.number}** opened successfully: [${prRes.html_url}](${prRes.html_url})`);
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // ==================== RESPONSIVE MOBILE TAB SWITCHING ====================
+    function switchMobileTab(tab) {
+      state.mobileTab = tab;
+      if (tab === 'chat') {
+        document.getElementById('mobileDiffBadge').classList.add('hidden');
+      }
+      updateMobileLayout();
+    }
+
+    function updateMobileLayout() {
+      const isDesktop = window.innerWidth >= 1024;
+      const panes = {
+        files: document.getElementById('pane-files'),
+        code: document.getElementById('pane-code'),
+        chat: document.getElementById('pane-chat')
+      };
+
+      if (isDesktop) {
+        panes.files.classList.remove('hidden');
+        panes.files.classList.add('flex');
+        panes.code.classList.remove('hidden');
+        panes.code.classList.add('flex');
+        panes.chat.classList.remove('hidden');
+        panes.chat.classList.add('flex');
+        return;
+      }
+
+      // Mobile / Tablet single active pane
+      Object.entries(panes).forEach(([key, el]) => {
+        if (key === state.mobileTab) {
+          el.classList.remove('hidden');
+          el.classList.add('flex');
+        } else {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }
+      });
+
+      ['files', 'code', 'chat'].forEach(t => {
+        const btn = document.getElementById(`mob-tab-${t}`);
+        if (t === state.mobileTab) {
+          btn.className = 'flex-1 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-sky-400 bg-sky-500/10 transition relative';
+        } else {
+          btn.className = 'flex-1 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 transition relative';
+        }
+      });
+    }
+
+    // ==================== UTILITIES ====================
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    function formatSimpleMarkdown(text) {
+      let html = escapeHtml(text);
+      // Bold
+      html = html.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
+      // Inline code
+      html = html.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-slate-950 font-mono text-[11px] text-sky-300">$1</code>');
+      // Links
+      html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener" class="text-sky-400 underline">$1</a>');
+      // Line breaks
+      html = html.replace(/\n/g, '<br/>');
+      return html;
+    }
+  </script>
+</body>
+</html>
