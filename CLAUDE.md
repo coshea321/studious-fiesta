@@ -12,6 +12,7 @@ A static, single-page web app (installable on a phone's home screen) that lets t
 - `manifest.webmanifest`, `icon.svg`: lets the app be installed to the home screen.
 - `sw.js`: network-first offline shell. Same-origin GETs only; API calls are never touched. Registered on https and localhost. Bump `CACHE` if the shell file list changes.
 - `tests/e2e.cjs`: syntax check + Playwright tests with mocked GitHub/Anthropic (see Testing).
+- `.github/checks.sh`: quick checks (page whole, offline shell files exist and `CACHE` bumped when `SHELL` changes, only GitHub and model-provider hosts named, no keys or tokens committed). CI (`.github/workflows/checks.yml`) runs it and `tests/e2e.cjs` on every PR.
 - `README.md`: user-facing setup (GitHub Pages hosting, key creation, security notes).
 
 ## Status
@@ -61,6 +62,20 @@ A static, single-page web app (installable on a phone's home screen) that lets t
 
 - `node tests/e2e.cjs` (add `SHOTS=<dir>` to save screenshots). It syntax-checks the inline script and `sw.js`, serves the repo on `localhost`, mocks `api.github.com` and `api.anthropic.com` with `page.route` (with CORS headers), seeds localStorage, and covers: agent flow → approval → branch + PUT at 390px and 1280px; files sheet; passphrase vault; model-list error; offline reload with the service worker.
 - Extend the tests when adding features. OpenAI and Gemini adapters have no mocked test yet.
+
+## Rules
+
+- Keys never leave the browser except to the provider they belong to. Never add a backend, proxy, analytics or third-party script; a new network destination needs the owner's go-ahead (and an entry in `checks.sh`'s host list).
+- Never commit API keys, tokens or exported settings: the repo is served publicly by Pages.
+- Confirm the design of anything non-trivial before building it, then build the confirmed scope: no wider, no narrower.
+- Check UI changes at phone width (390px) as well as desktop.
+
+## Changes and pull requests
+
+- Never push to `main`. Every change goes through a PR into `main`; after a PR is merged, restart the working branch from `origin/main` before new work. One PR per change.
+- `/release` (`.claude/skills/release/SKILL.md`) runs the cache → checks → docs → commit → push → PR tail.
+- PR bodies follow `.github/pull_request_template.md` (the API doesn't apply it): the live app link first (Pages has no branch previews), then plain-English boxes for what to check after merging.
+- Merging is the release: GitHub Pages redeploys from `main`.
 
 ## Owner preferences
 
