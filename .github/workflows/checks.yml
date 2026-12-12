@@ -1,0 +1,44 @@
+# Runs on every PR into main: .github/checks.sh (page whole, offline shell files
+# exist and the cache was bumped, only GitHub and model-provider hosts, no keys
+# committed), then tests/e2e.cjs (syntax check and browser tests against mocked
+# GitHub and Anthropic APIs).
+#
+# To make a red ✗ block merging, add a branch-protection rule on main that
+# requires the "Checks" status (repo → Settings → Branches).
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # checkout leaves no origin/main, so fetch the base for the cache-bump check.
+      - name: Fetch base branch
+        run: git fetch --quiet --depth=1 origin "${{ github.base_ref }}"
+
+      - name: Checks
+        run: bash .github/checks.sh
+        env:
+          BASE_REF: FETCH_HEAD
+
+      # No package.json: Playwright is the only dependency, installed for CI only.
+      - name: Install browser
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: node tests/e2e.cjs
