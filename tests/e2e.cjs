@@ -127,6 +127,21 @@ async function testAgent(browser, base, width) {
   await ctx.close();
 }
 
+async function testChats(browser, base, width) {
+  console.log(`chats list @${width}px`);
+  const { ctx, page } = await newPage(browser, base, width, seed());
+  await page.click('#bChats');
+  const open = page.locator('#cList [data-c]'), del = page.locator('#cList [data-del]');
+  const row = await page.locator('#cList .crow').boundingBox(), o = await open.boundingBox(), d = await del.boundingBox();
+  ok(o.width > row.width * 0.75 && d.width < 60, 'chat title fills the row and the delete button stays small');
+  await shot(page, `chats-${width}`);
+  await del.click();
+  ok(await del.textContent() === 'Sure?' && await del.evaluate(b => b.scrollWidth <= b.clientWidth), 'delete asks "Sure?" and the text fits');
+  await del.click();
+  ok(await open.count() === 0, 'second tap deletes the chat');
+  await ctx.close();
+}
+
 async function testFiles(browser, base, width) {
   console.log(`files @${width}px`);
   const { ctx, page } = await newPage(browser, base, width, seed());
@@ -218,7 +233,9 @@ async function testOffline(browser, base) {
     await testAgent(browser, base, 390);
     await testAgent(browser, base, 1280);
     await testFiles(browser, base, 390);
+    await testChats(browser, base, 390);
     await testFiles(browser, base, 1280);
+    await testChats(browser, base, 1280);
     await testVault(browser, base);
     await testOffline(browser, base);
   } catch (e) { ok(false, e.stack); }
