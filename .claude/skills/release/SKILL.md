@@ -16,14 +16,14 @@ Run these steps in order. Stop at the first failure and report it; don't commit.
 
 1. **Base.** `git fetch origin main`. If this branch's previous PR is merged
    and the branch isn't based on the latest `origin/main`, stop: the branch
-   must be restarted from `origin/main` first (CLAUDE.md).
+   must be restarted from `origin/main` first (AGENTS.md).
 2. **Cache version.** If `SHELL` in `sw.js` changed and this PR hasn't bumped
    yet, bump `CACHE` once (`forge-shell-vN` → `vN+1`). Page-only changes need
    no bump: the service worker is network-first.
 3. **Checks.** `bash .github/checks.sh` and `node tests/e2e.cjs` must both exit 0.
-   A new feature comes with a test in `tests/e2e.cjs` (CLAUDE.md § Testing).
+   A new feature comes with a test in `tests/e2e.cjs` (AGENTS.md § Testing).
    Read the diff for keys, tokens or exported settings.
-4. **Docs.** Update `CLAUDE.md` (architecture, known limitations, status) and
+4. **Docs.** Update `AGENTS.md` (architecture, known limitations, status) and
    `README.md` (anything the user sets up or sees) when the change affects them.
 5. **Commit** with a short summary message.
 6. **Push** with `git push -u origin <branch>`; on network errors retry up to
