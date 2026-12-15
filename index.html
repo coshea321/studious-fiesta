@@ -44,6 +44,8 @@ details.tool summary{padding:7px 10px;cursor:pointer;color:var(--mute);white-spa
 details.tool summary b{color:var(--ink);font-weight:600}
 details.tool pre{margin:0 8px 8px;max-height:300px;overflow:auto}
 .err{color:var(--warn);font-size:14px;border:1px solid var(--warn);border-radius:10px;padding:8px 11px}
+.err button{display:block;margin-top:8px}
+.note{color:var(--mute);font-size:13px;text-align:center}
 .empty{color:var(--mute);text-align:center;margin-top:18vh;padding:0 20px}
 .empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
 .approve{border:1px solid var(--acc);border-radius:12px;padding:10px;background:var(--panel);margin:8px 0}
@@ -65,7 +67,7 @@ footer{border-top:1px solid var(--line);background:var(--panel);padding:8px max(
 .sheet .hint{font-size:12.5px;color:var(--mute);margin:4px 0 0}
 .sheet .hint a{color:var(--acc)}
 .mrow{display:flex;gap:6px}.mrow button{flex:none}
-.mpick{margin-top:6px}
+.mpick,.fb{margin-top:6px}
 .list button{display:block;width:100%;text-align:left;margin:6px 0;border-radius:10px}
 .list button small{display:block;color:var(--mute);font-size:12px}
 .crow{display:flex;gap:6px;align-items:stretch}.crow>button:first-child{flex:1;overflow-wrap:anywhere}.crow>button:last-child{flex:none;width:auto}
@@ -123,14 +125,20 @@ p.err:empty{display:none}
   <label for="mAn">Claude model</label>
   <div class="mrow"><input id="mAn" list="lAn"><button data-load="anthropic">Load</button></div>
   <select id="sAn" class="mpick" data-for="mAn" style="display:none" aria-label="Pick a model"></select>
+  <input class="fb" id="fAn" list="lAn" placeholder="Fallback model (optional)" aria-label="Claude fallback model">
+  <select id="gAn" class="mpick" data-for="fAn" style="display:none" aria-label="Pick a fallback model"></select>
   <label for="mOa">ChatGPT model</label>
   <div class="mrow"><input id="mOa" list="lOa"><button data-load="openai">Load</button></div>
   <select id="sOa" class="mpick" data-for="mOa" style="display:none" aria-label="Pick a model"></select>
+  <input class="fb" id="fOa" list="lOa" placeholder="Fallback model (optional)" aria-label="ChatGPT fallback model">
+  <select id="gOa" class="mpick" data-for="fOa" style="display:none" aria-label="Pick a fallback model"></select>
   <label for="mGe">Gemini model</label>
   <div class="mrow"><input id="mGe" list="lGe"><button data-load="gemini">Load</button></div>
   <select id="sGe" class="mpick" data-for="mGe" style="display:none" aria-label="Pick a model"></select>
+  <input class="fb" id="fGe" list="lGe" placeholder="Fallback model (optional)" aria-label="Gemini fallback model">
+  <select id="gGe" class="mpick" data-for="fGe" style="display:none" aria-label="Pick a fallback model"></select>
   <datalist id="lAn"></datalist><datalist id="lOa"></datalist><datalist id="lGe"></datalist>
-  <p class="hint">“Load” fetches the models your key can use and lets you pick one.</p>
+  <p class="hint">“Load” fetches the models your key can use and lets you pick one. The fallback is used when the main model is overloaded.</p>
   <label class="check"><input type="checkbox" id="cApp"> Ask me before every commit</label>
   <label for="kPass">Passphrase (optional)</label>
   <div class="mrow"><input id="kPass" type="password" autocomplete="new-password"><button id="bNoPass" style="display:none">Remove</button></div>
@@ -195,6 +203,7 @@ const S = {
 };
 const NOKEYS = () => ({ github: '', anthropic: '', openai: '', gemini: '' });
 S.cfg.keys = Object.assign(NOKEYS(), S.cfg.keys);
+S.cfg.fallback = Object.assign({ anthropic: '', openai: '', gemini: '' }, S.cfg.fallback);
 if (S.cfg.vault) { S.locked = true; S.cfg.keys = NOKEYS(); }
 // With a vault, keys are written only in encrypted form (cfg.vault); cfg.keys stays empty on disk.
 const saveCfg = () => { try { localStorage.setItem('forge.cfg', JSON.stringify(S.cfg.vault ? { ...S.cfg, keys: NOKEYS() } : S.cfg)); } catch {} };
@@ -492,7 +501,7 @@ const P = {
       const contents = mergeRoles(msgs.flatMap(m => {
         if (m.role === 'user') return [{ role: 'user', parts: [{ text: m.text }] }];
         if (m.role === 'assistant') {
-          if (m.by === 'gemini' && m.raw) return [{ role: 'model', parts: m.raw }];
+          if (m.by === 'gemini' && m.raw && m.model === model) return [{ role: 'model', parts: m.raw }];
           const parts = [...(m.text ? [{ text: m.text }] : []), ...m.calls.map(c => ({ functionCall: { name: c.name, args: c.args }, thoughtSignature: 'skip_thought_signature_validator' }))];
           return parts.length ? [{ role: 'model', parts }] : [];
         }
@@ -533,14 +542,24 @@ The user is often on a phone: keep replies short and plain, and use markdown spa
 async function run(c) {
   S.busy = true; S.ctrl = new AbortController(); renderComposer();
   const signal = S.ctrl.signal;
+  let usedFb = false;
   try {
     for (let step = 1; step <= MAX_STEPS; step++) {
       const prov = P[c.provider];
       needUnlock();
       if (!prov.key()) throw new Error(`Add your ${LABEL[c.provider]} API key in Settings`);
-      const model = S.cfg.models[c.provider];
+      const main = S.cfg.models[c.provider], fb = S.cfg.fallback[c.provider];
+      let model = usedFb && fb ? fb : main, res;
       setStatus(`${LABEL[c.provider]} (${model}) thinking… step ${step}`);
-      const res = await prov.call(model, sysPrompt(c), c.msgs, signal);
+      try { res = await prov.call(model, sysPrompt(c), c.msgs, signal); }
+      catch (e) {
+        // Main model still overloaded after post()'s retries: switch to the fallback for the rest of this run.
+        if (!RETRY_STATUS.includes(e.status) || !fb || fb === model || signal.aborted) throw e;
+        c.msgs.push({ role: 'note', text: `${model} is overloaded (${e.status}), using ${fb} instead.` });
+        usedFb = true; model = fb; touch(c); render();
+        setStatus(`${LABEL[c.provider]} (${model}) thinking… step ${step}`);
+        res = await prov.call(model, sysPrompt(c), c.msgs, signal);
+      }
       const m = { role: 'assistant', by: c.provider, model, text: res.text || '', calls: res.calls || [], ...(res.raw ? { raw: res.raw } : {}) };
       if (!m.text && !m.calls.length) m.text = '(empty response)';
       c.msgs.push(m); touch(c); render();
@@ -559,7 +578,7 @@ async function run(c) {
       if (step === MAX_STEPS) c.msgs.push({ role: 'error', text: `Stopped after ${MAX_STEPS} steps. Send "continue" to keep going.` });
     }
   } catch (e) {
-    if (e.name !== 'AbortError') c.msgs.push({ role: 'error', text: e.message + (RETRY_STATUS.includes(e.status) ? ' — send "try again" later, or switch provider or model (⚙).' : '') + (/model/i.test(e.message) && /not.?found|does not exist|not supported|404/i.test(e.message) ? ' — open ⚙ Settings and tap Load to pick a model your key can use.' : '') });
+    if (e.name !== 'AbortError') c.msgs.push({ role: 'error', retry: RETRY_STATUS.includes(e.status), text: e.message + (RETRY_STATUS.includes(e.status) ? ` — ${LABEL[c.provider]}'s servers are busy; your setup is fine. Tap Retry, set a fallback model in ⚙, or switch provider.` : '') + (/model/i.test(e.message) && /not.?found|does not exist|not supported|404/i.test(e.message) ? ' — open ⚙ Settings and tap Load to pick a model your key can use.' : '') });
   } finally {
     S.busy = false; S.ctrl = null; setStatus(''); touch(c); render(); renderComposer();
   }
@@ -574,6 +593,13 @@ function send() {
   if (!c.title) c.title = text.slice(0, 60);
   $('inp').value = ''; grow(); render(); run(c);
 }
+// Retry: drop the error and run the same conversation again (errors are never sent to the model).
+$('log').addEventListener('click', e => {
+  const c = chat();
+  if (!e.target.closest('[data-retry]') || !c || S.busy) return;
+  if (c.msgs[c.msgs.length - 1]?.role === 'error') c.msgs.pop();
+  c.provider = $('prov').value; render(); run(c);
+});
 function stop() { if (S.pending) S.pending(); if (S.ctrl) S.ctrl.abort(); }
 
 /* ---------- rendering ---------- */
@@ -611,7 +637,8 @@ function render() {
   const pend = S.pending ? log.querySelector('.approve') : null;
   log.innerHTML = c.msgs.map(m => {
     if (m.role === 'user') return `<div class="msg u">${esc(m.text)}</div>`;
-    if (m.role === 'error') return `<div class="msg err">${esc(m.text)}</div>`;
+    if (m.role === 'error') return `<div class="msg err">${esc(m.text)}${m.retry && m === c.msgs[c.msgs.length - 1] && !S.busy ? '<button data-retry>Retry</button>' : ''}</div>`;
+    if (m.role === 'note') return `<div class="msg note">${esc(m.text)}</div>`;
     if (m.role === 'assistant') return `<div class="msg a">${m.text ? md(m.text) : ''}${m.calls.map(t => {
       const r = results[t.id];
       return `<details class="tool"><summary><b>${esc(t.name)}</b> ${argSummary(t.args)}${r === undefined ? ' …' : /^(Error|User rejected)/.test(r) ? ' ⚠' : ''}</summary><pre>${esc(r === undefined ? 'running…' : r.slice(0, 4000))}</pre></details>`;
@@ -640,7 +667,7 @@ const grow = () => { const t = $('inp'); t.style.height = 'auto'; t.style.height
 const open = id => $(id).classList.add('on');
 const close = id => $(id).classList.remove('on');
 document.querySelectorAll('.sheet').forEach(s => s.addEventListener('click', e => { if (e.target === s || e.target.hasAttribute('data-close')) s.classList.remove('on'); }));
-const F = [['kGh', 'keys', 'github'], ['kAn', 'keys', 'anthropic'], ['kOa', 'keys', 'openai'], ['kGe', 'keys', 'gemini'], ['mAn', 'models', 'anthropic'], ['mOa', 'models', 'openai'], ['mGe', 'models', 'gemini']];
+const F = [['kGh', 'keys', 'github'], ['kAn', 'keys', 'anthropic'], ['kOa', 'keys', 'openai'], ['kGe', 'keys', 'gemini'], ['mAn', 'models', 'anthropic'], ['mOa', 'models', 'openai'], ['mGe', 'models', 'gemini'], ['fAn', 'fallback', 'anthropic'], ['fOa', 'fallback', 'openai'], ['fGe', 'fallback', 'gemini']];
 const setErr = t => { $('setErr').textContent = t || ''; };
 function openSettings() {
   if (S.locked) { openLock(); return; }
@@ -665,7 +692,7 @@ $('bSave').onclick = async () => {
   const b = $('bSave'); b.disabled = true; b.textContent = '…';
   try {
     if (j) {
-      Object.assign(S.cfg.models, j.models || {}); if ('approve' in j) S.cfg.approve = j.approve;
+      Object.assign(S.cfg.models, j.models || {}); Object.assign(S.cfg.fallback, j.fallback || {}); if ('approve' in j) S.cfg.approve = j.approve;
       if (j.vault) { // encrypted export from another device: store it and ask for its passphrase
         S.cfg.vault = j.vault; S.cfg.keys = NOKEYS(); S.vk = null; S.locked = true;
         saveCfg(); close('shSet'); render(); openLock(); return;
@@ -687,7 +714,7 @@ $('bNoPass').onclick = () => {
 };
 $('bExport').onclick = async () => {
   const enc = !!S.cfg.vault;
-  const txt = JSON.stringify(enc ? { vault: S.cfg.vault, models: S.cfg.models, approve: S.cfg.approve } : { keys: S.cfg.keys, models: S.cfg.models, approve: S.cfg.approve });
+  const txt = JSON.stringify(enc ? { vault: S.cfg.vault, models: S.cfg.models, fallback: S.cfg.fallback, approve: S.cfg.approve } : { keys: S.cfg.keys, models: S.cfg.models, fallback: S.cfg.fallback, approve: S.cfg.approve });
   try { await navigator.clipboard.writeText(txt); $('bExport').textContent = enc ? 'Copied (encrypted)' : 'Copied (contains keys)'; }
   catch { $('impBox').style.display = 'block'; $('impBox').value = txt; $('impBox').select(); }
   setTimeout(() => $('bExport').textContent = 'Copy settings', 2500);
@@ -695,15 +722,18 @@ $('bExport').onclick = async () => {
 document.querySelectorAll('.mpick').forEach(sel => sel.onchange = () => { if (sel.value) $(sel.dataset.for).value = sel.value; });
 $('bImport').onclick = () => { $('impBox').style.display = 'block'; $('impBox').value = ''; $('impBox').focus(); };
 document.querySelectorAll('[data-load]').forEach(b => b.onclick = async () => {
-  const p = b.dataset.load, map = { anthropic: ['kAn', 'lAn', 'sAn', 'mAn'], openai: ['kOa', 'lOa', 'sOa', 'mOa'], gemini: ['kGe', 'lGe', 'sGe', 'mGe'] }[p];
+  const p = b.dataset.load, map = { anthropic: ['kAn', 'lAn', 'sAn', 'mAn', 'gAn', 'fAn'], openai: ['kOa', 'lOa', 'sOa', 'mOa', 'gOa', 'fOa'], gemini: ['kGe', 'lGe', 'sGe', 'mGe', 'gGe', 'fGe'] }[p];
   S.cfg.keys[p] = $(map[0]).value.trim();
   b.textContent = '…'; setErr();
   try {
-    const ids = await P[p].models(), cur = $(map[3]).value.trim();
+    const ids = await P[p].models();
     $(map[1]).innerHTML = ids.map(i => `<option value="${esc(i)}">`).join('');
     // A <select> rather than relying on the datalist: mobile browsers only suggest entries matching the current text.
-    $(map[2]).innerHTML = `<option value="">Pick one of ${ids.length} models…</option>` + ids.map(i => `<option${i === cur ? ' selected' : ''}>${esc(i)}</option>`).join('');
-    $(map[2]).style.display = ids.length ? '' : 'none';
+    [[map[2], map[3], 'model'], [map[4], map[5], 'fallback']].forEach(([sel, inp, what]) => {
+      const cur = $(inp).value.trim();
+      $(sel).innerHTML = `<option value="">Pick a ${what} (${ids.length} models)…</option>` + ids.map(i => `<option${i === cur ? ' selected' : ''}>${esc(i)}</option>`).join('');
+      $(sel).style.display = ids.length ? '' : 'none';
+    });
     b.textContent = ids.length + ' found';
   }
   catch (e) { b.textContent = 'Failed'; setErr(`${LABEL[p]} models: ${e.message}`); }
