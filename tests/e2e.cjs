@@ -56,7 +56,7 @@ function mockApis(page, log, anthropicReplies) {
         ? json(route, { data: [{ id: 'claude-a' }, { id: 'claude-b' }, { id: 'claude-c' }] })
         : json(route, { error: { message: 'invalid x-api-key' } }, 401);
       const next = anthropicReplies.shift() || { content: [{ type: 'text', text: 'No more replies' }] };
-      if (next.status) return route.fulfill({ status: next.status, headers: { ...CORS, 'content-type': 'application/json', 'retry-after': '0' }, body: JSON.stringify({ error: { message: 'Overloaded' } }) });
+      if (next.status) return route.fulfill({ status: next.status, headers: { ...CORS, 'content-type': 'application/json', 'retry-after': '0', 'access-control-expose-headers': 'retry-after' }, body: JSON.stringify({ error: { message: 'Overloaded' } }) });
       return json(route, next);
     }
     const p = url.pathname;
@@ -209,6 +209,39 @@ async function testVault(browser, base) {
   await ctx.close();
 }
 
+async function testFallback(browser, base) {
+  console.log('overloaded model: fallback and Retry');
+  const busy = [{ status: 503 }, { status: 503 }, { status: 503 }, { status: 503 }]; // first try + 3 retries
+  // With a fallback model set, Forge switches to it and stays on it for the rest of the run.
+  let log = [];
+  let { ctx, page } = await newPage(browser, base, 390, seed({ fallback: { anthropic: 'claude-fb', openai: '', gemini: '' } }));
+  await mockApis(page, log, [...busy,
+    { content: [{ type: 'tool_use', id: 't1', name: 'read_file', input: { path: 'README.md' } }] },
+    { content: [{ type: 'text', text: 'Fallback answer.' }] }]);
+  await page.fill('#inp', 'hi');
+  await page.click('#send');
+  await page.locator('.msg.a', { hasText: 'Fallback answer.' }).waitFor({ timeout: 10000 });
+  const models = log.filter(r => r.url === '/v1/messages').map(r => r.body.model);
+  ok(models.join() === 'claude-test,claude-test,claude-test,claude-test,claude-fb,claude-fb', 'switches to the fallback model and keeps it for the next step');
+  ok((await page.locator('.msg.note').textContent()).includes('using claude-fb instead') && await page.locator('.msg.err').count() === 0, 'chat notes the switch, no error');
+  await shot(page, 'fallback-390');
+  await ctx.close();
+  // Without a fallback, the error offers a Retry button that runs the conversation again.
+  log = [];
+  ({ ctx, page } = await newPage(browser, base, 390, seed()));
+  await mockApis(page, log, [...busy, { content: [{ type: 'text', text: 'Second time lucky.' }] }]);
+  await page.fill('#inp', 'hi');
+  await page.click('#send');
+  const retry = page.locator('.msg.err [data-retry]');
+  await retry.waitFor({ timeout: 10000 });
+  ok((await page.locator('.msg.err').textContent()).includes('your setup is fine'), 'overload error says it is the provider, not the setup');
+  await shot(page, 'retry-390');
+  await retry.click();
+  await page.locator('.msg.a', { hasText: 'Second time lucky.' }).waitFor({ timeout: 10000 });
+  ok(await page.locator('.msg.err').count() === 0 && await page.locator('.msg.u').count() === 1, 'Retry replaces the error without adding a message');
+  await ctx.close();
+}
+
 async function testOffline(browser, base) {
   console.log('service worker');
   const ctx = await browser.newContext({ serviceWorkers: 'allow' });
@@ -237,6 +270,7 @@ async function testOffline(browser, base) {
     await testFiles(browser, base, 1280);
     await testChats(browser, base, 1280);
     await testVault(browser, base);
+    await testFallback(browser, base);
     await testOffline(browser, base);
   } catch (e) { ok(false, e.stack); }
   await browser.close(); srv.close();

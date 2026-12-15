@@ -5,6 +5,7 @@ A small web app for working on your GitHub repos with Claude, ChatGPT or Gemini,
 ## What it does
 
 - Pick a repo and base branch, then chat. Switch model provider mid-chat.
+- Optional fallback model per provider (⚙): used automatically when the main model is overloaded. An overload error has a Retry button.
 - The model can list, read and search files, edit/create/delete files (each is a commit), and open a pull request.
 - By default changes go on a new `forge/<date-time>` branch, and you approve every commit after seeing a diff.
 - It can't run code or tests. Test from the PR (or add GitHub Actions CI to your repo).
