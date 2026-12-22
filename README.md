@@ -12,11 +12,14 @@ A small web app for working on your GitHub repos with Claude, ChatGPT or Gemini,
 
 - The folder button shows the files on the chat's branch (read-only). **Mention** adds `@path` to your message.
 
-## Host it on GitHub Pages
+## Where it runs
 
-1. Repo → Settings → Pages → Source: *Deploy from a branch*, branch `main`, folder `/ (root)`. (Private repos need a plan that allows private Pages; otherwise make the repo public, since it holds no secrets.)
-2. Open `https://coshea321.github.io/studious-fiesta/` on laptop and phone.
-3. Phone: browser menu → *Add to Home screen* / *Install app*. After the first load it opens offline too (chats and settings are local; the model and GitHub still need a connection).
+1. Open `https://forge.cathalposhea.workers.dev/` on laptop and phone.
+2. Phone: browser menu → *Add to Home screen* / *Install app*. After the first load it opens offline too (chats and settings are local; the model and GitHub still need a connection).
+
+Cloudflare Workers Builds deploys `main` as static files (`wrangler.jsonc`; deploy command `npx wrangler deploy`, no build command). `.assetsignore` lists the files served and `_headers` limits which sites the app can contact.
+
+The old address, `https://coshea321.github.io/studious-fiesta/`, erases Forge's data there and redirects. It shared its storage with other apps on `coshea321.github.io`.
 
 You can also serve the files from any static web server. Opening `index.html` directly from disk works, but without the offline shell.
 

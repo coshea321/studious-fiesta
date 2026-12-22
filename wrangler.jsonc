@@ -1,0 +1,10 @@
+{
+  // Static files only: no Worker script, no secrets. .assetsignore lists what is served,
+  // _headers sets the security headers.
+  "name": "forge",
+  "compatibility_date": "2026-08-28",
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": { "directory": "." },
+  "previews": {}
+}

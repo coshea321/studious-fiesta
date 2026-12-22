@@ -30,7 +30,7 @@ Run these steps in order. Stop at the first failure and report it; don't commit.
    4 times (2s/4s/8s/16s). Never push to `main`.
 7. **PR.** Open it straight away (or update the open one), base `main`. The API
    doesn't apply `.github/pull_request_template.md`, so fill it in section by section:
-   - The **Live app** link on the first line, unchanged (there is no test link).
+   - The **Live app** link on the first line, unchanged.
    - **What changed / Why** in plain English.
    - **After you merge:** copy the "Always check" boxes unchanged, then write
      2–4 "Check for this change" boxes naming the screen, the tap and the result.

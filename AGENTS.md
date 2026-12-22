@@ -13,11 +13,12 @@ A static, single-page web app (installable on a phone's home screen) that lets t
 - `sw.js`: network-first offline shell. Same-origin GETs only; API calls are never touched. Registered on https and localhost. Bump `CACHE` if the shell file list changes.
 - `tests/e2e.cjs`: syntax check + Playwright tests with mocked GitHub/Anthropic (see Testing).
 - `.github/checks.sh`: quick checks (page whole, offline shell files exist and `CACHE` bumped when `SHELL` changes, only GitHub and model-provider hosts named, no keys or tokens committed). CI (`.github/workflows/checks.yml`) runs it and `tests/e2e.cjs` on every PR.
-- `README.md`: user-facing setup (GitHub Pages hosting, key creation, security notes).
+- `wrangler.jsonc`, `.assetsignore`, `_headers`: Cloudflare hosting as static files. `.assetsignore` is an allowlist (add any new app file); `_headers` holds the Content-Security-Policy, whose `connect-src` must match the host list in `checks.sh`.
+- `README.md`: user-facing setup (hosting, key creation, security notes).
 
 ## Status
 
-- Lives in `coshea321/studious-fiesta`; served on GitHub Pages at `https://coshea321.github.io/studious-fiesta/` (Settings → Pages → `main` / root). An earlier, different app (RepoForge) was here; it was replaced, but its LCS diff and AES-GCM vault ideas were ported in.
+- Lives in `coshea321/studious-fiesta`; served by the Cloudflare Worker `forge` at `https://forge.cathalposhea.workers.dev/`. The old GitHub Pages address shared its storage with other apps, so the first script in `index.html` erases Forge's data there and redirects; keep Pages on so that still works. An earlier, different app (RepoForge) was here; it was replaced, but its LCS diff and AES-GCM vault ideas were ported in.
 - `tests/e2e.cjs` passes (agent flow at 390px and 1280px, files browser, passphrase vault, offline shell).
 - **Not yet tested against the real APIs** (any provider), so the first real run is the actual test.
 
@@ -61,13 +62,13 @@ A static, single-page web app (installable on a phone's home screen) that lets t
 
 ## Testing
 
-- `node tests/e2e.cjs` (add `SHOTS=<dir>` to save screenshots). It syntax-checks the inline script and `sw.js`, serves the repo on `localhost`, mocks `api.github.com` and `api.anthropic.com` with `page.route` (with CORS headers), seeds localStorage, and covers: agent flow → approval → branch + PUT at 390px and 1280px; files sheet; passphrase vault; model-list error; fallback model and Retry on overload (503); offline reload with the service worker.
+- `node tests/e2e.cjs` (add `SHOTS=<dir>` to save screenshots). It syntax-checks the inline script and `sw.js`, serves the repo on `localhost`, mocks `api.github.com` and `api.anthropic.com` with `page.route` (with CORS headers), seeds localStorage, and covers: agent flow → approval → branch + PUT at 390px and 1280px; files sheet; passphrase vault; model-list error; fallback model and Retry on overload (503); offline reload with the service worker; the live Content-Security-Policy (applied to every test); the old address's erase and redirect.
 - Extend the tests when adding features. OpenAI and Gemini adapters have no mocked test yet.
 
 ## Rules
 
 - Keys never leave the browser except to the provider they belong to. Never add a backend, proxy, analytics or third-party script; a new network destination needs the owner's go-ahead (and an entry in `checks.sh`'s host list).
-- Never commit API keys, tokens or exported settings: the repo is served publicly by Pages.
+- Never commit API keys, tokens or exported settings: the repo and the site are public.
 - Confirm the design of anything non-trivial before building it, then build the confirmed scope: no wider, no narrower.
 - Check UI changes at phone width (390px) as well as desktop.
 
@@ -75,8 +76,8 @@ A static, single-page web app (installable on a phone's home screen) that lets t
 
 - Never push to `main`. Every change goes through a PR into `main`; after a PR is merged, restart the working branch from `origin/main` before new work. One PR per change.
 - `/release` (`.claude/skills/release/SKILL.md`) runs the cache → checks → docs → commit → push → PR tail.
-- PR bodies follow `.github/pull_request_template.md` (the API doesn't apply it): the live app link first (Pages has no branch previews), then plain-English boxes for what to check after merging.
-- Merging is the release: GitHub Pages redeploys from `main`.
+- PR bodies follow `.github/pull_request_template.md` (the API doesn't apply it): the live app link first, then plain-English boxes for what to check after merging.
+- Merging is the release: Cloudflare redeploys from `main`.
 
 ## Owner preferences
 

@@ -1,0 +1,6 @@
+# Serve only the app itself. A new app file must be added here.
+/*
+!/index.html
+!/manifest.webmanifest
+!/icon.svg
+!/sw.js
