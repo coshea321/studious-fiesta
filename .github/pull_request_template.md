@@ -1,7 +1,7 @@
-🔨 **Live app:** https://coshea321.github.io/studious-fiesta/
+🔨 **Live app:** https://forge.cathalposhea.workers.dev/
 
-<!-- GitHub Pages has no branch previews, and Forge needs your real keys and
-     repos, so there is no test link: CI runs the mocked browser tests, and you
+<!-- Cloudflare may post a preview link on the PR. It has its own empty storage,
+     and Forge needs your real keys and repos, so keep keys out of it: CI runs the mocked browser tests, and you
      try the change on the live app after merging. Settings and chats are kept. -->
 
 ## What changed
@@ -14,7 +14,7 @@
 
 ## After you merge
 
-It can take a minute or two for Pages to show the new version. Pull down to
+It can take a minute or two for Cloudflare to show the new version. Pull down to
 reload (or reopen the installed app twice).
 
 **Always check (1 minute), on a throwaway repo:**

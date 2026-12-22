@@ -7,6 +7,20 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Forge</title>
+<script>
+// The old GitHub Pages address is shared with other apps, which could read keys saved there.
+// Erase Forge's data at that address, then go to its own one.
+if (location.hostname === 'coshea321.github.io') {
+  const wipe = () => { try { Object.keys(localStorage).filter(k => k.startsWith('forge.')).forEach(k => localStorage.removeItem(k)); } catch {} };
+  wipe();
+  addEventListener('pagehide', wipe); // in case the app below saved anything meanwhile
+  const old = Promise.all([
+    self.caches && caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('forge-')).map(k => caches.delete(k)))),
+    navigator.serviceWorker && navigator.serviceWorker.getRegistration().then(r => r && r.scope.includes('/studious-fiesta/') && r.unregister())
+  ]).catch(() => {});
+  Promise.race([old, new Promise(r => setTimeout(r, 1500))]).then(() => { wipe(); location.replace('https://forge.cathalposhea.workers.dev/'); });
+}
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -901,7 +915,7 @@ $('prov').onchange = () => { S.cfg.provider = $('prov').value; saveCfg(); };
 if (S.cur && !chat()) S.cur = null;
 render(); renderComposer();
 if (S.locked) openLock();
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.hostname !== 'coshea321.github.io' && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
 </body>

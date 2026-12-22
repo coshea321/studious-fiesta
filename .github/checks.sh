@@ -27,12 +27,19 @@ else ok "cache version not checked ($base not found)"; fi
 
 # 3. The app only talks to GitHub and the three model APIs, and has no tracking.
 hosts=$(grep -oE 'https://[a-z0-9.-]+\.[a-z]{2,}' index.html | sort -u \
-  | grep -vxE 'https://(api\.github\.com|github\.com|api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis\.com|console\.anthropic\.com|platform\.openai\.com|aistudio\.google\.com|www\.w3\.org)')
+  | grep -vxE 'https://(api\.github\.com|github\.com|api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis\.com|console\.anthropic\.com|platform\.openai\.com|aistudio\.google\.com|www\.w3\.org|forge\.cathalposhea\.workers\.dev)')
 [ -z "$hosts" ] && ok "index.html only names GitHub and the model providers" || bad "index.html names another host (new network destination?): $(echo $hosts)"
 if grep -qiE 'sendBeacon|google-analytics|googletagmanager|gtag\(|plausible|segment\.com' index.html sw.js
 then bad "index.html or sw.js contains tracking/analytics"; else ok "no tracking or analytics"; fi
 
-# 4. No keys or exported settings committed (the repo is served publicly by Pages).
+# 3b. The served site can only contact those same hosts, and serves only the app files.
+want="'self' https://api.github.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com"
+[ "$(grep -oE "connect-src [^;]+" _headers)" = "connect-src $want" ] \
+  && ok "_headers limits connections to GitHub and the model providers" || bad "_headers connect-src is missing or names another host"
+unserved=$(printf 'index.html\nsw.js\n%s\n' "$(shell < sw.js | tr ',' '\n' | tr -d "' " | grep -v '^\./$')" | while read -r f; do grep -qxF "!/$f" .assetsignore || echo "$f"; done)
+[ -z "$unserved" ] && ok "every app file is served (.assetsignore)" || bad ".assetsignore leaves out: $(echo $unserved)"
+
+# 4. No keys or exported settings committed (the repo and the site are public).
 if git grep -qE 'sk-ant-[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9]{32,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AIza[0-9A-Za-z_-]{35}' -- . ':!.github/checks.sh'
 then bad "something that looks like an API key or GitHub token is committed"; else ok "no API keys or tokens committed"; fi
 data=$(git ls-files | grep -iE '(^|/)\.env|forge.*settings.*\.(json|txt)$|backup.*\.json$')

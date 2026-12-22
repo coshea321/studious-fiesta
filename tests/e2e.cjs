@@ -13,6 +13,9 @@ const REPO = 'me/demo';
 const APP_JS = "const a = 1;\nconst b = 2;\nfunction hello() {\n  return 'hi';\n}\nconsole.log(hello());\n";
 const FILES = { 'README.md': '# Demo\n', 'src/app.js': APP_JS, 'src/util/math.js': 'export const add = (x, y) => x + y;\n' };
 
+// The live site's policy, so every test also proves the app works under it.
+const CSP = fs.readFileSync(path.join(ROOT, '_headers'), 'utf8').match(/Content-Security-Policy: (.+)/)[1];
+
 let failures = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) failures++; };
 
@@ -36,7 +39,7 @@ function serve() {
     if (p === '/') p = '/index.html';
     const f = path.join(ROOT, path.normalize(p));
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
+    res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream', 'content-security-policy': CSP });
     fs.createReadStream(f).pipe(res);
   });
   return new Promise(r => srv.listen(0, 'localhost', () => r(srv)));
@@ -256,6 +259,33 @@ async function testOffline(browser, base) {
   await ctx.close();
 }
 
+async function testCsp(browser, base) {
+  console.log('connection limits');
+  const { ctx, page } = await newPage(browser, base, 390);
+  await page.route('https://example.com/**', r => r.fulfill({ status: 200, headers: CORS, body: 'x' }));
+  ok(await page.evaluate(() => fetch('https://example.com/').then(() => false, () => true)), 'another host is blocked');
+  await ctx.close();
+}
+
+async function testOldAddress(browser) {
+  console.log('old address');
+  const OLD = 'https://coshea321.github.io/', NEW = 'https://forge.cathalposhea.workers.dev/';
+  const ctx = await browser.newContext({ serviceWorkers: 'block' });
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  await ctx.route(OLD + '**', r => r.fulfill({ contentType: 'text/html', body: r.request().url().includes('/studious-fiesta/') ? html : 'neighbour' }));
+  await ctx.route(NEW + '**', r => r.fulfill({ contentType: 'text/html', body: 'new home' }));
+  const page = await ctx.newPage();
+  await page.goto(OLD + 'fretwise/');
+  await page.evaluate(async s => { for (const k in s) localStorage.setItem(k, s[k]); localStorage.setItem('fretwise', 'keep'); await caches.open('forge-shell-v1'); await caches.open('fretwise-v1'); }, seed());
+  await page.goto(OLD + 'studious-fiesta/', { waitUntil: 'commit' });
+  await page.waitForURL(NEW);
+  ok(true, 'goes to the new address');
+  await page.goto(OLD + 'fretwise/');
+  const left = await page.evaluate(async () => [Object.keys(localStorage), await caches.keys()]);
+  ok(JSON.stringify(left) === '[["fretwise"],["fretwise-v1"]]', 'Forge data erased there, other apps untouched ' + JSON.stringify(left));
+  await ctx.close();
+}
+
 (async () => {
   syntaxCheck();
   const srv = await serve();
@@ -272,6 +302,8 @@ async function testOffline(browser, base) {
     await testVault(browser, base);
     await testFallback(browser, base);
     await testOffline(browser, base);
+    await testCsp(browser, base);
+    await testOldAddress(browser);
   } catch (e) { ok(false, e.stack); }
   await browser.close(); srv.close();
   console.log(failures ? `${failures} failed` : 'all passed');
