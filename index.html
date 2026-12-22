@@ -272,6 +272,12 @@ async function gh(path, opt = {}, accept = 'application/vnd.github+json') {
 const b64enc = s => { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(bin); };
 const readRef = c => c.branch || c.base;
 const writeRef = c => c.direct ? c.base : c.branch;
+// Chats started on an empty repo used to be saved without a base branch: use the repo's default one.
+async function ensureBase(c) {
+  if (c.base) return;
+  c.base = (await gh(`/repos/${c.repo}`)).default_branch;
+  saveChats(); renderTitle();
+}
 async function ensureBranch(c) {
   if (c.direct || c.branch) return;
   const ref = await gh(`/repos/${c.repo}/git/ref/heads/${encPath(c.base)}`);
@@ -562,6 +568,7 @@ async function run(c) {
       const prov = P[c.provider];
       needUnlock();
       if (!prov.key()) throw new Error(`Add your ${LABEL[c.provider]} API key in Settings`);
+      await ensureBase(c);
       const main = S.cfg.models[c.provider], fb = S.cfg.fallback[c.provider];
       let model = usedFb && fb ? fb : main, res;
       setStatus(`${LABEL[c.provider]} (${model}) thinking… step ${step}`);
@@ -787,6 +794,10 @@ function openFiles() {
   open('shFiles'); showDir(); loadTree(c);
 }
 async function loadTree(c, force) {
+  if (!c.base) {
+    try { await ensureBase(c); $('fTitle').textContent = `Files · ${readRef(c)}`; }
+    catch (e) { $('fBody').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  }
   const key = c.repo + '@' + readRef(c);
   if (!force && fileTree?.key === key) return listDir();
   fileTree = null;
@@ -881,7 +892,13 @@ $('rList').onclick = async e => {
   $('rPick').style.display = 'block';
   $('rBranch').innerHTML = `<option>${esc(picked.default_branch)}</option>`;
   try {
-    const br = await gh(`/repos/${picked.full_name}/branches?per_page=100`);
+    const repo = picked, br = await gh(`/repos/${repo.full_name}/branches?per_page=100`);
+    if (picked !== repo) return;
+    if (!br.length) {
+      $('rPick').style.display = 'none';
+      $('rList').innerHTML = `<p class="err"><b>${esc(repo.full_name)}</b> is empty, so there is no branch to work from. <a href="https://github.com/${esc(repo.full_name)}/new/${encPath(repo.default_branch)}" target="_blank" rel="noopener">Add a first file on GitHub</a> (a README.md will do), then tap ＋ again.</p>`;
+      return;
+    }
     $('rBranch').innerHTML = br.map(x => `<option ${x.name === picked.default_branch ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   } catch {}
 };

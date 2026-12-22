@@ -63,7 +63,9 @@ function mockApis(page, log, anthropicReplies) {
       return json(route, next);
     }
     const p = url.pathname;
-    if (p === '/user/repos') return json(route, [{ full_name: REPO, private: true, default_branch: 'main', description: 'Demo' }]);
+    if (p === '/user/repos') return json(route, [{ full_name: REPO, private: true, default_branch: 'main', description: 'Demo' }, { full_name: 'me/empty', private: true, default_branch: 'main' }]);
+    if (p === '/repos/me/empty/branches') return json(route, []);
+    if (p === `/repos/${REPO}`) return json(route, { full_name: REPO, default_branch: 'main' });
     if (p === `/repos/${REPO}/branches`) return json(route, [{ name: 'main' }]);
     if (p.startsWith(`/repos/${REPO}/git/trees/`)) return json(route, { truncated: false, tree: Object.keys(FILES).map(f => ({ path: f, type: 'blob', size: FILES[f].length })) });
     if (p === `/repos/${REPO}/git/ref/heads/main`) return json(route, { object: { sha: 'basesha' } });
@@ -142,6 +144,36 @@ async function testChats(browser, base, width) {
   ok(await del.textContent() === 'Sure?' && await del.evaluate(b => b.scrollWidth <= b.clientWidth), 'delete asks "Sure?" and the text fits');
   await del.click();
   ok(await open.count() === 0, 'second tap deletes the chat');
+  await ctx.close();
+}
+
+async function testEmptyRepo(browser, base) {
+  console.log('empty repo');
+  const store = seed(), chats = JSON.parse(store['forge.chats']);
+  chats[0].base = ''; // as saved by older versions
+  store['forge.chats'] = JSON.stringify(chats);
+  const { ctx, page } = await newPage(browser, base, 390, store);
+  const log = [];
+  await mockApis(page, log, [
+    { content: [{ type: 'tool_use', id: 't1', name: 'edit_file', input: { path: 'README.md', old_string: '# Demo', new_string: '# Demo 2', message: 'Edit' } }] },
+    { content: [{ type: 'text', text: 'Saved.' }] }
+  ]);
+  await page.click('#bNew');
+  await page.click('#rList [data-r="me/empty"]');
+  await page.locator('#rList .err').waitFor({ timeout: 5000 });
+  ok((await page.locator('#rList .err a').getAttribute('href')) === 'https://github.com/me/empty/new/main' && !await page.isVisible('#rStart'), 'says the repo is empty and does not start a chat');
+  await shot(page, 'empty-390');
+  await page.click('#shRepo [data-close]');
+  await page.fill('#inp', 'edit it');
+  await page.click('#send');
+  await page.locator('.approve button[data-v="1"]').click({ timeout: 5000 });
+  await page.locator('.msg.a', { hasText: 'Saved.' }).waitFor({ timeout: 5000 });
+  ok(log.some(r => r.m === 'PUT' && /^forge\//.test(r.body.branch)), 'an old chat without a base branch can save again');
+  ok(await page.evaluate(() => JSON.parse(localStorage.getItem('forge.chats'))[0].base) === 'main', 'and keeps the default branch as its base');
+  await page.click('#bNew');
+  await page.click('#rList [data-r="me/demo"]');
+  await page.click('#rStart');
+  ok((await page.locator('#title small').textContent()).startsWith('main'), 'a repo with files still starts a chat on main');
   await ctx.close();
 }
 
@@ -299,6 +331,7 @@ async function testOldAddress(browser) {
     await testChats(browser, base, 390);
     await testFiles(browser, base, 1280);
     await testChats(browser, base, 1280);
+    await testEmptyRepo(browser, base);
     await testVault(browser, base);
     await testFallback(browser, base);
     await testOffline(browser, base);
